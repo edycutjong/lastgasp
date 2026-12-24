@@ -175,18 +175,24 @@ def section_parts(rows: list[dict]) -> list[str]:
     lines = [
         [
             "intent span, flushed before the side effect",
-            f"SIGKILL, money moved: the trace shows the refund in {share(hard, visible)} runs, and in "
-            f"{sum(r['trace_refund'] == 'intent only' for r in hard)} of those the intent span is all there is",
+            (
+                f"SIGKILL, money moved: the trace shows the refund in {share(hard, visible)} runs, and in "
+                f"{sum(r['trace_refund'] == 'intent only' for r in hard)} of those the intent span is all there is"
+            ),
         ],
         [
             "SIGTERM handler",
-            f"the root span of the dead run arrived in {share(soft, lambda r: r['dead_root_arrived'])} SIGTERM runs; "
-            f"arms A and B: {share(landed(rows, arm=('A', 'B'), signal='SIGTERM'), lambda r: r['dead_root_arrived'])}",
+            (
+                f"the root span of the dead run arrived in {share(soft, lambda r: r['dead_root_arrived'])} SIGTERM runs; "
+                f"arms A and B: {share(landed(rows, arm=('A', 'B'), signal='SIGTERM'), lambda r: r['dead_root_arrived'])}"
+            ),
         ],
         [
             "idempotency key",
-            f"the restarted model asked for the refund again in {share(moved, lambda r: r['restart_refund_calls'])} "
-            f"runs; the key stopped the money in {share(asked, lambda r: not twice(r))}",
+            (
+                f"the restarted model asked for the refund again in {share(moved, lambda r: r['restart_refund_calls'])} "
+                f"runs; the key stopped the money in {share(asked, lambda r: not twice(r))}"
+            ),
         ],
         [
             "ledger check after the restart",
@@ -194,8 +200,10 @@ def section_parts(rows: list[dict]) -> list[str]:
         ],
         [
             "link to the dead run",
-            f"{share(fixed, lambda r: r['restart_links_to'])} restarts carry one; it points to: "
-            f"{counted(r['restart_links_to'] or 'no link' for r in fixed)}",
+            (
+                f"{share(fixed, lambda r: r['restart_links_to'])} restarts carry one; it points to: "
+                f"{counted(r['restart_links_to'] or 'no link' for r in fixed)}"
+            ),
         ],
     ]
     return ["## What each part of the fix did", table(["Part", "Seen in the arm C runs"], lines)]
