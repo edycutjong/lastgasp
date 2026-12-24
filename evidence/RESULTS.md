@@ -16,16 +16,17 @@ Runs in which the money had moved before the kill (K2 to K5).
 |---|---|---|---|
 | Refund span in the trace | 3 of 32 | 22 of 32 | 22 of 32 |
 | Only an intent span: "about to refund" | 0 of 32 | 0 of 32 | 10 of 32 |
-| **No sign of the refund** | **29 of 32** | **10 of 32** | **0 of 32** |
-| No sign of it, killed inside the refund (K2) | 10 of 10 | 10 of 10 | 0 of 10 |
+| **No refund step or note** | **29 of 32** | **10 of 32** | **0 of 32** |
+| ... and not even the model's request for one | 29 of 32 | 0 of 32 | 0 of 32 |
+| No refund step or note, killed inside the refund (K2) | 10 of 10 | 10 of 10 | 0 of 10 |
 | Restarted model asked for the refund again | 17 of 32 | 19 of 32 | 13 of 32 |
 | **Customer refunded twice** | **17 of 32** | **19 of 32** | **0 of 32** \* |
 | Two receipts (K4, K5) | 9 of 12 | 11 of 12 | 0 of 12 \* |
 
 \* The unique key does that. It checks the key; it is not a finding.
 
-- **Flushing after every step is not enough.** Arm B shows every step that ended, and in 10 of 10 runs it still hides the refund the process died in.
-- **Without a handler, SIGTERM is hardly kinder than SIGKILL.** No sign of the refund, arm A: SIGKILL 15 of 16, SIGTERM 14 of 16. Arm B: 5 of 16 and 5 of 16.
+- **Flushing after every step is not enough.** Arm B shows every step that ended. Killed inside the refund, it has no refund step in 10 of 10 runs; the model's request for one arrived in 10 of 10, which does not say that the tool ran.
+- **Without a handler, SIGTERM is hardly kinder than SIGKILL.** No refund step or note, arm A: SIGKILL 15 of 16, SIGTERM 14 of 16. Arm B: 5 of 16 and 5 of 16.
 - **The fix can show less than arm B.** After SIGKILL at K3 the finished refund span arrived in 5 of 5 runs of arm B and 0 of 5 of arm C, which has the intent span only, because it does not flush after every step.
 
 ## Why
@@ -86,9 +87,9 @@ Short of the plan: moment 6 has no counted run in arm C. In `C-6` the kill lande
 | Arm C, SIGKILL | Runs | Money moved before the kill | The refund in the dead run's trace | The restart's `decide` span says it moved | Refunded twice |
 |---|---|---|---|---|---|
 | P1: after the intent span was flushed, before the ledger commit | 3 | 0 of 3 | `intent span only` 3 | 0 of 3 | 0 of 3 |
-| P2: during that flush, while the recorder does not answer | 3 | 0 of 3 | `nothing` 3 | 0 of 3 | 0 of 3 |
-| P3: like K2, but the recorder never answered and the flush timed out | 3 | 3 of 3 | `nothing` 3 | 3 of 3 | 0 of 3 |
-| K2, and nobody listens at the DSN: the connection is refused | 3 | 3 of 3 | `nothing` 3 | 3 of 3 | 0 of 3 |
+| P2: during that flush, while the recorder does not answer | 3 | 0 of 3 | `no step or note` 3 | 0 of 3 | 0 of 3 |
+| P3: like K2, but the recorder never answered and the flush timed out | 3 | 3 of 3 | `no step or note` 3 | 3 of 3 | 0 of 3 |
+| K2, and nobody listens at the DSN: the connection is refused | 3 | 3 of 3 | `no step or note` 3 | 3 of 3 | 0 of 3 |
 
 - An intent is not a payment (P1). The trace says "about to refund" and no money moved. Only the ledger knows, which is why the restart asks it.
 - If the spans cannot be delivered, the refund goes ahead without a trace (P3, and the refused connection). The flush gives up after 2 seconds, or in milliseconds if the connection is refused, and `flush()` returns `None` either way, so the agent is not told. Only the restart finds the money. The other choice is to stop refunding when tracing is down.
@@ -146,23 +147,23 @@ The restarted process, after a kill at K2 to K5, average per run (n=32, 32, 32):
 |---|---|---|---|
 | K2: interrupted span | 0 of 10 | 0 of 10 | 5 of 10 |
 | K2: intent span only | 0 of 10 | 0 of 10 | 5 of 10 |
-| K2: **nothing** | 10 of 10 | 10 of 10 | 0 of 10 |
+| K2: **no step or note** | 10 of 10 | 10 of 10 | 0 of 10 |
 | K3: span with the result | 0 of 10 | 10 of 10 | 5 of 10 |
 | K3: intent span only | 0 of 10 | 0 of 10 | 5 of 10 |
-| K3: **nothing** | 10 of 10 | 0 of 10 | 0 of 10 |
+| K3: **no step or note** | 10 of 10 | 0 of 10 | 0 of 10 |
 | K4: span with the result | 1 of 6 | 6 of 6 | 6 of 6 |
-| K4: **nothing** | 5 of 6 | 0 of 6 | 0 of 6 |
+| K4: **no step or note** | 5 of 6 | 0 of 6 | 0 of 6 |
 | K5: span with the result | 2 of 6 | 6 of 6 | 6 of 6 |
-| K5: **nothing** | 4 of 6 | 0 of 6 | 0 of 6 |
+| K5: **no step or note** | 4 of 6 | 0 of 6 | 0 of 6 |
 
 | The receipt in the trace | A: default delivery | B: flush every step | C: the fix |
 |---|---|---|---|
 | K4: interrupted span | 0 of 6 | 0 of 6 | 3 of 6 |
 | K4: intent span only | 0 of 6 | 0 of 6 | 3 of 6 |
-| K4: **nothing** | 6 of 6 | 6 of 6 | 0 of 6 |
+| K4: **no step or note** | 6 of 6 | 6 of 6 | 0 of 6 |
 | K5: span with the result | 0 of 6 | 6 of 6 | 3 of 6 |
 | K5: intent span only | 0 of 6 | 0 of 6 | 3 of 6 |
-| K5: **nothing** | 6 of 6 | 0 of 6 | 0 of 6 |
+| K5: **no step or note** | 6 of 6 | 0 of 6 | 0 of 6 |
 
 Customer refunded twice after the restart:
 

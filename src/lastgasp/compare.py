@@ -59,6 +59,12 @@ def evidence_of(spans: list[dict], tool: str) -> str:
     return "intent only" if f"intent {tool}" in steps(spans) else "neither"
 
 
+def asked_for(spans: list[dict], tool: str) -> bool:
+    """Did a `chat` span that arrived carry the model's call of this tool? A request is not proof that it ran."""
+    replies = (s["attributes"].get("gen_ai.response.text", "") for s in spans if step(s) == "chat")
+    return any(f'"name": "{tool}"' in reply for reply in map(str, replies))
+
+
 def outcome(truth: dict) -> str:
     """`ok`, `unreached` (finished without passing the kill point), or what went wrong with the run itself."""
     exits = [a["exit"] for a in truth["attempts"]]
@@ -109,6 +115,7 @@ def row(run: dict) -> dict:
         "steps_arrived": " > ".join(steps(arrived)) or "none",
         "money_moved": bool(first["after"]["ledger"]),
         "trace_refund": evidence_of(arrived, "issue_refund"),
+        "trace_asked_refund": asked_for(arrived, "issue_refund"),
         "receipt_written": bool(first["after"]["outbox"]),
         "trace_receipt": evidence_of(arrived, "send_receipt") if first["after"]["outbox"] else "",
         "refunds_attempted": sum(e["kind"] == "tool" and e["name"] == "issue_refund" for e in log),

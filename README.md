@@ -19,11 +19,12 @@ picture is drawn from one of them,
 ## The grid
 
 114 killed runs, `sentry-sdk` 3.1.0, model `nvidia/nemotron-3.5-lightning:free`, one Mac. After each kill a new
-process gets the same ticket. The table counts the 32 runs per setup in which the money had already moved.
+process gets the same ticket. The table counts the 32 runs per setup (`--arm` in the commands) in which the money had already moved.
 
-| Money had moved, then the kill | A: SDK defaults | B: also send after every step | C: the fix |
+| Money had moved, then the kill | A: default delivery | B: also send after every step | C: the fix |
 |---|---|---|---|
-| **No sign of the refund in the trace** | **29 of 32** | **10 of 32** | **0 of 32** |
+| **No refund step or note in the trace** | **29 of 32** | **10 of 32** | **0 of 32** |
+| ... and not even the model asking for one | 29 of 32 | 0 of 32 | 0 of 32 |
 | A refund span got out | 3 of 32 | 22 of 32 | 22 of 32 |
 | Only the fix's "about to refund" note got out | 0 of 32 | 0 of 32 | 10 of 32 |
 | Customer refunded twice after the restart | 17 of 32 | 19 of 32 | 0 of 32 \* |
@@ -31,13 +32,15 @@ process gets the same ticket. The table counts the 32 runs per setup in which th
 \* The fix's payment key does that, not its tracing. Sending more often does not stop a second payment. In C the
 restarted model still asked for the refund again in 13 of 32 runs.
 
-- **Flushing (sending at once) after every step is not enough.** Killed inside the refund step itself, A and B
-  showed no sign of it in 10 of 10 runs each. C showed it in 10 of 10.
+- **Flushing (sending at once) after every step gets the model's request out, but not the step.** Killed inside the
+  refund step itself, B's trace had no refund step in 10 of 10 runs. In all 10 the model had asked for one, which
+  does not say that it ran. A showed neither in 10 of 10. C had a refund step (5 runs) or its note (5 runs).
 - **Without a signal handler, SIGTERM was hardly kinder than SIGKILL.** SIGTERM is the polite "please stop" that
-  `docker stop` sends before it forces the matter with SIGKILL. In setup A the trace had no sign of the refund in
-  14 of 16 SIGTERM runs, against 15 of 16 SIGKILL runs. These were plain macOS processes, not containers.
-- **A second model, killed at random moments** after the fix was frozen (small numbers): when money had moved, the
-  trace showed it in 0 of 2 runs without the fix and 3 of 3 with it. These runs are shorter than one 5-second batch,
+  `docker stop` sends before it forces the matter with SIGKILL. In setup A the trace had no refund step or note in
+  14 of 16 SIGTERM runs, against 15 of 16 SIGKILL runs. These were plain macOS processes; inside a container the result can differ.
+- **A second model** (`openai/gpt-oss-20b`), with the agent process killed at random moments after the fix was
+  frozen (small numbers): when money had moved, the trace had a refund step or note in 0 of 2 runs without the fix
+  and 3 of 3 with it (in one of the 3, only the note). These runs are shorter than one 5-second batch,
   so nothing arriving without the fix is what to expect. One planned fix run is missing (provider's daily limit).
 
 Every count, kill point by kill point: [`evidence/RESULTS.md`](evidence/RESULTS.md). What stood out in the
@@ -76,7 +79,7 @@ uv sync
 export OPENROUTER_API_KEY=...
 ```
 
-Now kill the agent just after the money moved (`K2`), once without and once with the fix. Each command then
+Now kill the agent just after the money moved (`K2`), once without and once with the fix. Each `run` command then
 restarts the agent on the same ticket. The last command shows what got out, next to what happened:
 
 ```bash
@@ -125,7 +128,7 @@ uv run pytest -q
 ## How the recorder works
 
 ```text
- harness process                            worker process (the one that is killed)
+ test rig process                           worker process (the one that is killed)
  ┌──────────────────────────┐               ┌─────────────────────────────────┐
  │ recorder: saves whatever │ ◀── HTTP ──── │ Sentry SDK, pointed at the      │
  │ the SDK sends            │               │ recorder · agent loop · 3 tools │
@@ -170,6 +173,6 @@ removed from spans, and stack variables and source lines are off. So that one mo
 ## More
 
 The saved runs, one folder each, are described in [`evidence/README.md`](evidence/README.md). The agent, ledger,
-recorder, kill harness and report are in `src/lastgasp/`; the tests are in `tests/`.
+recorder, test rig and report are in `src/lastgasp/`; the tests are in `tests/`.
 
 AI tools helped to build and write this project. [MIT licence](LICENSE).

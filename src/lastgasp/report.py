@@ -24,7 +24,7 @@ SHOWN_AS = {
     "result": "span with the result",
     "interrupted": "interrupted span",
     "intent only": "intent span only",
-    "neither": "**nothing**",
+    "neither": "**no step or note**",
 }
 MINIMUM = 3
 ARM_NAMES = ("A: default delivery", "B: flush every step", "C: the fix")
@@ -170,10 +170,17 @@ def section_top(rows: list[dict]) -> list[str]:
                     lambda r: r["trace_refund"] == "intent only",
                 ),
                 [
-                    "**No sign of the refund**",
+                    "**No refund step or note**",
                     *(f"**{share_of(after[a], trace_refund='neither')}**" for a in ARMS),
                 ],
-                arms_row("No sign of it, killed inside the refund (K2)", inside, lambda r: not visible(r)),
+                arms_row(
+                    "... and not even the model's request for one",
+                    after,
+                    lambda r: not visible(r) and not r["trace_asked_refund"],
+                ),
+                arms_row(
+                    "No refund step or note, killed inside the refund (K2)", inside, lambda r: not visible(r)
+                ),
                 arms_row(
                     "Restarted model asked for the refund again", after, lambda r: r["restart_refund_calls"]
                 ),
@@ -186,9 +193,10 @@ def section_top(rows: list[dict]) -> list[str]:
         ),
         "\\* The unique key does that. It checks the key; it is not a finding.",
         (
-            f"- **Flushing after every step is not enough.** Arm B shows every step that ended, and in "
-            f"{share(inside['B'], lambda r: not visible(r))} runs it still hides the refund the process died in.\n"
-            f"- **Without a handler, SIGTERM is hardly kinder than SIGKILL.** No sign of the refund, arm A: SIGKILL "
+            f"- **Flushing after every step is not enough.** Arm B shows every step that ended. Killed inside the refund, "
+            f"it has no refund step in {share(inside['B'], lambda r: not visible(r))} runs; the model's request for one "
+            f"arrived in {share(inside['B'], lambda r: r['trace_asked_refund'])}, which does not say that the tool ran.\n"
+            f"- **Without a handler, SIGTERM is hardly kinder than SIGKILL.** No refund step or note, arm A: SIGKILL "
             f"{share_of(hard['A'], trace_refund='neither')}, SIGTERM {share_of(soft['A'], trace_refund='neither')}. Arm B: "
             f"{share_of(hard['B'], trace_refund='neither')} and {share_of(soft['B'], trace_refund='neither')}.\n"
             f"- **The fix can show less than arm B.** After SIGKILL at K3 the finished refund span arrived in "
