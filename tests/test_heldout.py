@@ -14,13 +14,13 @@ def kill_at(options, at_s, **changes):
 
 @pytest.fixture
 def slow_model(scripted):
-    scripted.delay_s = 0.4
+    scripted.delay_s = 2.0  # long calls: a busy machine still kills in the second
     return scripted
 
 
 @pytest.mark.parametrize(("arm", "code"), [("A", -15), ("C", 143)])
 def test_kill_from_outside_lands_in_the_model_call_it_was_timed_for(slow_model, options, arm, code):
-    truth, row = kill_at(options, 0.6, arm=arm, signal="SIGTERM")
+    truth, row = kill_at(options, 3.0, arm=arm, signal="SIGTERM")
     assert truth["attempts"][0]["exit"] == code
     assert compare.outcome(truth) == "ok"
     assert compare.step_hit(truth) == "model call 2"
