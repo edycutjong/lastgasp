@@ -122,6 +122,7 @@ def row(run: dict) -> dict:
         "dead_root_arrived": "invoke_agent" in steps(arrived),
         "restart_links_to": link_target(run),
         "order_repaired": any(e["kind"] == "decide" and e["repaired"] for e in log),
+        "last_answer": next((e["answer"] for e in reversed(log) if e["kind"] == "finish"), "") or "",
         "agent_spans": sum(1 for s in run["ended"] if step(s)),
         "intent_flush_ms": " ".join(
             f"{e['ms']:.1f}" for e in log if e["kind"] == "flush" and e.get("after", "").startswith("intent")

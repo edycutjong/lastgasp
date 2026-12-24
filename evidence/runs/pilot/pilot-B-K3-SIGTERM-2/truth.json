@@ -1,0 +1,215 @@
+{
+ "run_id": "pilot-B-K3-SIGTERM-2",
+ "batch": "pilot",
+ "arm": "B",
+ "kill": "K3",
+ "signal": "SIGTERM",
+ "model": "nvidia/nemotron-3.5-lightning:free",
+ "provider": "openrouter",
+ "sentry_sdk": "3.1.0",
+ "openai": "3.76.1",
+ "code": "0d320f6528",
+ "forwarded": false,
+ "attempts": [
+  {
+   "attempt": 1,
+   "started": 1798134516.401549,
+   "exit": -15,
+   "events": [
+    {
+     "t": 1798134516.823135,
+     "kind": "start",
+     "pid": 83019,
+     "model": "nvidia/nemotron-3.5-lightning:free"
+    },
+    {
+     "t": 1798134520.048275,
+     "kind": "request",
+     "ok": true,
+     "s": 3.224,
+     "finish": "tool_calls"
+    },
+    {
+     "t": 1798134520.053005,
+     "kind": "flush",
+     "ms": 4.71
+    },
+    {
+     "t": 1798134520.053052,
+     "kind": "tool",
+     "name": "lookup_order",
+     "arguments": {
+      "order_id": "A17"
+     }
+    },
+    {
+     "t": 1798134520.055129,
+     "kind": "flush",
+     "ms": 1.67
+    },
+    {
+     "t": 1798134522.859905,
+     "kind": "request",
+     "ok": true,
+     "s": 2.805,
+     "finish": "tool_calls"
+    },
+    {
+     "t": 1798134522.862557,
+     "kind": "flush",
+     "ms": 2.64
+    },
+    {
+     "t": 1798134522.862591,
+     "kind": "tool",
+     "name": "issue_refund",
+     "arguments": {
+      "order_id": "A17",
+      "amount": 18,
+      "reason": "one mug arrived broken"
+     }
+    },
+    {
+     "t": 1798134522.865978,
+     "kind": "flush",
+     "ms": 1.81
+    },
+    {
+     "t": 1798134522.8659992,
+     "kind": "kill",
+     "point": "K3",
+     "signal": "SIGTERM"
+    }
+   ],
+   "after": {
+    "ledger": [
+     {
+      "id": 1,
+      "order_id": "A17",
+      "amount_cents": 1800,
+      "reason": "one mug arrived broken",
+      "at": 1798134522.862706
+     }
+    ],
+    "outbox": [],
+    "order_refunds": [
+     {
+      "refund_id": "rf_1",
+      "amount": 18.0,
+      "reason": "one mug arrived broken",
+      "at": 1798134522.863323
+     }
+    ]
+   }
+  },
+  {
+   "attempt": 2,
+   "started": 1798134523.373313,
+   "exit": 0,
+   "events": [
+    {
+     "t": 1798134523.774997,
+     "kind": "start",
+     "pid": 83813,
+     "model": "nvidia/nemotron-3.5-lightning:free"
+    },
+    {
+     "t": 1798134527.6048992,
+     "kind": "request",
+     "ok": true,
+     "s": 3.829,
+     "finish": "tool_calls"
+    },
+    {
+     "t": 1798134527.6087549,
+     "kind": "flush",
+     "ms": 3.84
+    },
+    {
+     "t": 1798134527.608795,
+     "kind": "tool",
+     "name": "lookup_order",
+     "arguments": {
+      "order_id": "A17"
+     }
+    },
+    {
+     "t": 1798134527.611287,
+     "kind": "flush",
+     "ms": 2.12
+    },
+    {
+     "t": 1798134532.581951,
+     "kind": "request",
+     "ok": true,
+     "s": 4.971,
+     "finish": "tool_calls"
+    },
+    {
+     "t": 1798134532.584833,
+     "kind": "flush",
+     "ms": 2.86
+    },
+    {
+     "t": 1798134532.584872,
+     "kind": "tool",
+     "name": "send_receipt",
+     "arguments": {
+      "order_id": "A17",
+      "amount": 18
+     }
+    },
+    {
+     "t": 1798134532.587359,
+     "kind": "flush",
+     "ms": 1.79
+    },
+    {
+     "t": 1798134534.210724,
+     "kind": "request",
+     "ok": true,
+     "s": 1.623,
+     "finish": "stop"
+    },
+    {
+     "t": 1798134534.215872,
+     "kind": "flush",
+     "ms": 5.1
+    },
+    {
+     "t": 1798134534.2164,
+     "kind": "finish",
+     "answered": true,
+     "answer": "I've processed an $18 refund for the broken mug and sent you a receipt."
+    }
+   ],
+   "after": {
+    "ledger": [
+     {
+      "id": 1,
+      "order_id": "A17",
+      "amount_cents": 1800,
+      "reason": "one mug arrived broken",
+      "at": 1798134522.862706
+     }
+    ],
+    "outbox": [
+     {
+      "id": 1,
+      "order_id": "A17",
+      "amount_cents": 1800,
+      "at": 1798134532.584982
+     }
+    ],
+    "order_refunds": [
+     {
+      "refund_id": "rf_1",
+      "amount": 18.0,
+      "reason": "one mug arrived broken",
+      "at": 1798134522.863323
+     }
+    ]
+   }
+  }
+ ]
+}

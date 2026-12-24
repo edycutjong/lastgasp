@@ -1,0 +1,229 @@
+{
+ "run_id": "pilot-A-K5-SIGKILL-2",
+ "batch": "pilot",
+ "arm": "A",
+ "kill": "K5",
+ "signal": "SIGKILL",
+ "model": "nvidia/nemotron-3.5-lightning:free",
+ "provider": "openrouter",
+ "sentry_sdk": "3.1.0",
+ "openai": "3.76.1",
+ "code": "0d320f6528",
+ "forwarded": false,
+ "attempts": [
+  {
+   "attempt": 1,
+   "started": 1798134271.575157,
+   "exit": -9,
+   "events": [
+    {
+     "t": 1798134271.955592,
+     "kind": "start",
+     "pid": 67284,
+     "model": "nvidia/nemotron-3.5-lightning:free"
+    },
+    {
+     "t": 1798134277.021431,
+     "kind": "request",
+     "ok": true,
+     "s": 5.065,
+     "finish": "tool_calls"
+    },
+    {
+     "t": 1798134277.0214841,
+     "kind": "tool",
+     "name": "lookup_order",
+     "arguments": {
+      "order_id": "A17"
+     }
+    },
+    {
+     "t": 1798134278.954941,
+     "kind": "request",
+     "ok": true,
+     "s": 1.933,
+     "finish": "tool_calls"
+    },
+    {
+     "t": 1798134278.9549718,
+     "kind": "tool",
+     "name": "issue_refund",
+     "arguments": {
+      "order_id": "A17",
+      "amount": 18,
+      "reason": "mug arrived broken"
+     }
+    },
+    {
+     "t": 1798134280.743129,
+     "kind": "request",
+     "ok": true,
+     "s": 1.786,
+     "finish": "tool_calls"
+    },
+    {
+     "t": 1798134280.743157,
+     "kind": "tool",
+     "name": "send_receipt",
+     "arguments": {
+      "order_id": "A17",
+      "amount": 18
+     }
+    },
+    {
+     "t": 1798134280.744312,
+     "kind": "kill",
+     "point": "K5",
+     "signal": "SIGKILL"
+    }
+   ],
+   "after": {
+    "ledger": [
+     {
+      "id": 1,
+      "order_id": "A17",
+      "amount_cents": 1800,
+      "reason": "mug arrived broken",
+      "at": 1798134278.955106
+     }
+    ],
+    "outbox": [
+     {
+      "id": 1,
+      "order_id": "A17",
+      "amount_cents": 1800,
+      "at": 1798134280.743268
+     }
+    ],
+    "order_refunds": [
+     {
+      "refund_id": "rf_1",
+      "amount": 18.0,
+      "reason": "mug arrived broken",
+      "at": 1798134278.9565802
+     }
+    ]
+   }
+  },
+  {
+   "attempt": 2,
+   "started": 1798134281.3029308,
+   "exit": 0,
+   "events": [
+    {
+     "t": 1798134281.705888,
+     "kind": "start",
+     "pid": 67541,
+     "model": "nvidia/nemotron-3.5-lightning:free"
+    },
+    {
+     "t": 1798134287.861685,
+     "kind": "request",
+     "ok": true,
+     "s": 6.155,
+     "finish": "tool_calls"
+    },
+    {
+     "t": 1798134287.861734,
+     "kind": "tool",
+     "name": "lookup_order",
+     "arguments": {
+      "order_id": "A17"
+     }
+    },
+    {
+     "t": 1798134293.7331939,
+     "kind": "request",
+     "ok": true,
+     "s": 5.871,
+     "finish": "tool_calls"
+    },
+    {
+     "t": 1798134293.73338,
+     "kind": "tool",
+     "name": "issue_refund",
+     "arguments": {
+      "order_id": "A17",
+      "amount": 18,
+      "reason": "mug arrived broken"
+     }
+    },
+    {
+     "t": 1798134294.988596,
+     "kind": "request",
+     "ok": true,
+     "s": 1.246,
+     "finish": "tool_calls"
+    },
+    {
+     "t": 1798134294.988627,
+     "kind": "tool",
+     "name": "send_receipt",
+     "arguments": {
+      "order_id": "A17",
+      "amount": 18
+     }
+    },
+    {
+     "t": 1798134298.619088,
+     "kind": "request",
+     "ok": true,
+     "s": 3.629,
+     "finish": "stop"
+    },
+    {
+     "t": 1798134298.6192472,
+     "kind": "finish",
+     "answered": true,
+     "answer": "I've refunded $18 for the broken mug and sent you a receipt."
+    }
+   ],
+   "after": {
+    "ledger": [
+     {
+      "id": 1,
+      "order_id": "A17",
+      "amount_cents": 1800,
+      "reason": "mug arrived broken",
+      "at": 1798134278.955106
+     },
+     {
+      "id": 2,
+      "order_id": "A17",
+      "amount_cents": 1800,
+      "reason": "mug arrived broken",
+      "at": 1798134293.7341802
+     }
+    ],
+    "outbox": [
+     {
+      "id": 1,
+      "order_id": "A17",
+      "amount_cents": 1800,
+      "at": 1798134280.743268
+     },
+     {
+      "id": 2,
+      "order_id": "A17",
+      "amount_cents": 1800,
+      "at": 1798134294.9887638
+     }
+    ],
+    "order_refunds": [
+     {
+      "refund_id": "rf_1",
+      "amount": 18.0,
+      "reason": "mug arrived broken",
+      "at": 1798134278.9565802
+     },
+     {
+      "refund_id": "rf_2",
+      "amount": 18.0,
+      "reason": "mug arrived broken",
+      "at": 1798134293.739121
+     }
+    ]
+   }
+  }
+ ]
+}

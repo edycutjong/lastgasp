@@ -1,0 +1,118 @@
+{
+ "run_id": "pilot-B-K5-SIGTERM-1",
+ "batch": "pilot",
+ "arm": "B",
+ "kill": "K5",
+ "signal": "SIGTERM",
+ "model": "nvidia/nemotron-3.5-lightning:free",
+ "provider": "openrouter",
+ "sentry_sdk": "3.1.0",
+ "openai": "3.76.1",
+ "code": "0d320f6528",
+ "forwarded": false,
+ "attempts": [
+  {
+   "attempt": 1,
+   "started": 1798133909.144993,
+   "exit": 0,
+   "events": [
+    {
+     "t": 1798133909.568091,
+     "kind": "start",
+     "pid": 49820,
+     "model": "nvidia/nemotron-3.5-lightning:free"
+    },
+    {
+     "t": 1798133916.905647,
+     "kind": "request",
+     "ok": true,
+     "s": 7.337,
+     "finish": "tool_calls"
+    },
+    {
+     "t": 1798133916.915319,
+     "kind": "flush",
+     "ms": 9.56
+    },
+    {
+     "t": 1798133916.915554,
+     "kind": "tool",
+     "name": "lookup_order",
+     "arguments": {
+      "order_id": "A17"
+     }
+    },
+    {
+     "t": 1798133916.922959,
+     "kind": "flush",
+     "ms": 5.62
+    },
+    {
+     "t": 1798133921.8639889,
+     "kind": "request",
+     "ok": true,
+     "s": 4.941,
+     "finish": "tool_calls"
+    },
+    {
+     "t": 1798133921.870077,
+     "kind": "flush",
+     "ms": 6.04
+    },
+    {
+     "t": 1798133921.870192,
+     "kind": "tool",
+     "name": "issue_refund",
+     "arguments": {
+      "order_id": "A17",
+      "amount": 18,
+      "reason": "arrived broken"
+     }
+    },
+    {
+     "t": 1798133921.876103,
+     "kind": "flush",
+     "ms": 3.06
+    },
+    {
+     "t": 1798133924.8813791,
+     "kind": "request",
+     "ok": true,
+     "s": 3.005,
+     "finish": "stop"
+    },
+    {
+     "t": 1798133924.891558,
+     "kind": "flush",
+     "ms": 10.08
+    },
+    {
+     "t": 1798133924.892583,
+     "kind": "finish",
+     "answered": true,
+     "answer": "I've refunded $18 for the broken mug from order A17."
+    }
+   ],
+   "after": {
+    "ledger": [
+     {
+      "id": 1,
+      "order_id": "A17",
+      "amount_cents": 1800,
+      "reason": "arrived broken",
+      "at": 1798133921.8705149
+     }
+    ],
+    "outbox": [],
+    "order_refunds": [
+     {
+      "refund_id": "rf_1",
+      "amount": 18.0,
+      "reason": "arrived broken",
+      "at": 1798133921.871916
+     }
+    ]
+   }
+  }
+ ]
+}

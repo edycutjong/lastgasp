@@ -1,0 +1,41 @@
+{
+ "run_id": "pilot-A-K2-SIGTERM-4",
+ "batch": "pilot",
+ "arm": "A",
+ "kill": "K2",
+ "signal": "SIGTERM",
+ "model": "nvidia/nemotron-3.5-lightning:free",
+ "provider": "openrouter",
+ "sentry_sdk": "3.1.0",
+ "openai": "3.76.1",
+ "code": "0d320f6528",
+ "forwarded": false,
+ "attempts": [
+  {
+   "attempt": 1,
+   "started": 1798135479.655516,
+   "exit": 1,
+   "events": [
+    {
+     "t": 1798135480.058131,
+     "kind": "start",
+     "pid": 12895,
+     "model": "nvidia/nemotron-3.5-lightning:free"
+    },
+    {
+     "t": 1798135480.557742,
+     "kind": "request",
+     "ok": false,
+     "s": 0.499,
+     "error": "InternalServerError",
+     "status": 502
+    }
+   ],
+   "after": {
+    "ledger": [],
+    "outbox": [],
+    "order_refunds": []
+   }
+  }
+ ]
+}

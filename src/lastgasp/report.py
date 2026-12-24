@@ -6,13 +6,14 @@ python -m lastgasp.report --check   writes nothing; exits 1 if a cell has too fe
 
 import csv
 import json
+import re
 import statistics
 import sys
 from collections import Counter
 
 from . import compare, config, heldout
 from .agent import ARMS, KILL_POINTS, PROBES
-from .grid import AT_THE_REFUND, SIGNALS
+from .grid import SIGNALS
 
 GRID_BATCHES = ("published", "pilot")  # the first one that exists gives the headline
 HELD_OUT_BATCHES = ("held-out-forwarded", "held-out")
@@ -114,6 +115,28 @@ def section_grid(rows: list[dict]) -> list[str]:
             if (mine := [r for r in rows if r["arm"] == a])
         )
         + ".",
+        "## Before and after",
+        table(
+            ["", "A: defaults", "B: flush every step", "C: the fix"],
+            [
+                [
+                    "Money had moved, the trace shows the refund",
+                    *(f"**{share(after[a], visible)}**" for a in ARMS),
+                ],
+                [
+                    "The same, killed inside the refund (K2)",
+                    *(share(landed(after[a], kill="K2"), visible) for a in ARMS),
+                ],
+                [
+                    "Customer refunded twice after the restart",
+                    *(f"**{share(after[a], twice)}**" for a in ARMS),
+                ],
+                [
+                    "Two receipts for one refund ticket, killed at K4 or K5",
+                    *(share(landed(after[a], kill=AFTER_RECEIPT), lambda r: r["receipts"] > 1) for a in ARMS),
+                ],
+            ],
+        ),
         "## The money had moved. Does the trace show the refund at all?",
         by_point(rows, AFTER_MONEY, visible),
         "Shown means a finished refund span, an interrupted one, or an intent span. How it was shown:",
@@ -132,12 +155,12 @@ def section_grid(rows: list[dict]) -> list[str]:
         ),
         by_point(rows, AFTER_RECEIPT, lambda r: r["receipts"] > 1),
         "## Does the restarted model ask for the refund again?",
-        "At K2 the order row does not show the first refund. At K3 it does, with its age in seconds.",
+        "At K2 the order row does not show the first refund. At K3, K4 and K5 it does, with its age in seconds.",
         table(
             ["Killed", *(f"Arm {a}" for a in ARMS)],
             [
                 [p, *(share(landed(rows, arm=a, kill=p), lambda r: r["restart_refund_calls"]) for a in ARMS)]
-                for p in AT_THE_REFUND
+                for p in AFTER_MONEY
             ],
         ),
         "In arm C the restart repairs the order row from the ledger first, so the row shows the refund at K2 too.",
@@ -221,32 +244,41 @@ def section_seen(rows: list[dict]) -> list[str]:
     bad = Counter(r["outcome"] for r in rows if r["outcome"] not in ("ok", "unreached"))
     missed = [r for r in rows if r["outcome"] == "unreached"]
     good = landed(rows)
+    doubled = [r for r in good if twice(r)]
     amounts = Counter(p for r in good for p in r["payments"].split())
-    return [
-        "## Other things in these runs",
-        "\n".join(
-            [
-                (
-                    f"- {len(missed)} runs never got to their kill point; they are counted here and nowhere else. In "
-                    f"{sum(r['money_moved'] and not r['receipt_written'] for r in missed)} of them the model refunded and "
-                    "finished without sending the receipt, with nobody killing it."
-                ),
-                f"- Runs lost to the model provider or the harness: {dict(bad) or 'none'}. Each was replaced.",
-                (
-                    f"- Payment sizes in dollars, over all ledger rows of the landed runs: "
-                    f"{', '.join(f'{k} × {n}' for k, n in amounts.most_common())}. The right one is 18.00."
-                ),
-                (
-                    f"- One ticket ended with {max(r['ledger_rows'] for r in good)} refunds at most, and the largest total "
-                    f"was ${max(r['ledger_usd'] for r in good):.2f} on a $36.00 order."
-                ),
-                (
-                    f"- Killed process, start to kill: {spread([r['s_start_to_kill'] for r in good], ' s')}. Model calls "
-                    f"in it: {spread([float(x) for r in good for x in r['chat_s'].split()], ' s')}."
-                ),
-            ]
+    notes = [
+        (
+            f"Customers refunded twice: {len(doubled)}. The last reply named $18 in "
+            f"{share(doubled, lambda r: '$18' in r['last_answer'])}, and $36 or a second refund in "
+            f"{share(doubled, lambda r: re.search('36|twice|second|again|both', r['last_answer']))}."
+        ),
+        (
+            f"Landed runs that ended without any receipt, with the money moved: "
+            f"{sum(r['receipts'] == 0 and r['ledger_rows'] > 0 for r in good)} of {len(good)}."
+        ),
+        (
+            f"Runs that never got to their kill point: {len(missed)}. They are counted here and nowhere else. In "
+            f"{sum(r['money_moved'] and not r['receipt_written'] for r in missed)} of them the model refunded and "
+            "finished without sending the receipt, with nobody killing it."
+        ),
+        (
+            "Runs lost to the model provider or the harness: "
+            f"{', '.join(f'{n} {what}' for what, n in bad.items()) or 'none'}. Each was replaced by another run."
+        ),
+        (
+            "Payment sizes in dollars, over all ledger rows of the landed runs: "
+            f"{', '.join(f'{k} × {n}' for k, n in amounts.most_common())}. The right one is 18.00."
+        ),
+        (
+            f"Most refunds on one ticket: {max(r['ledger_rows'] for r in good)}; largest total: "
+            f"${max(r['ledger_usd'] for r in good):.2f}, on an order of $36.00."
+        ),
+        (
+            f"Killed process, start to kill: {spread([r['s_start_to_kill'] for r in good], ' s')}. Model calls in it: "
+            f"{spread([float(x) for r in good for x in r['chat_s'].split()], ' s')}."
         ),
     ]
+    return ["## Other things in these runs", "\n".join(f"- {note}" for note in notes)]
 
 
 def section_probes(rows: list[dict]) -> list[str]:

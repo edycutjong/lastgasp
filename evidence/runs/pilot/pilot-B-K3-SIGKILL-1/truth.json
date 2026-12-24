@@ -1,0 +1,215 @@
+{
+ "run_id": "pilot-B-K3-SIGKILL-1",
+ "batch": "pilot",
+ "arm": "B",
+ "kill": "K3",
+ "signal": "SIGKILL",
+ "model": "nvidia/nemotron-3.5-lightning:free",
+ "provider": "openrouter",
+ "sentry_sdk": "3.1.0",
+ "openai": "3.76.1",
+ "code": "0d320f6528",
+ "forwarded": false,
+ "attempts": [
+  {
+   "attempt": 1,
+   "started": 1798133759.0393689,
+   "exit": -9,
+   "events": [
+    {
+     "t": 1798133759.459799,
+     "kind": "start",
+     "pid": 42644,
+     "model": "nvidia/nemotron-3.5-lightning:free"
+    },
+    {
+     "t": 1798133763.387281,
+     "kind": "request",
+     "ok": true,
+     "s": 3.927,
+     "finish": "tool_calls"
+    },
+    {
+     "t": 1798133763.3910642,
+     "kind": "flush",
+     "ms": 3.76
+    },
+    {
+     "t": 1798133763.3911119,
+     "kind": "tool",
+     "name": "lookup_order",
+     "arguments": {
+      "order_id": "A17"
+     }
+    },
+    {
+     "t": 1798133763.393676,
+     "kind": "flush",
+     "ms": 2.18
+    },
+    {
+     "t": 1798133768.252691,
+     "kind": "request",
+     "ok": true,
+     "s": 4.859,
+     "finish": "tool_calls"
+    },
+    {
+     "t": 1798133768.2555451,
+     "kind": "flush",
+     "ms": 2.83
+    },
+    {
+     "t": 1798133768.255614,
+     "kind": "tool",
+     "name": "issue_refund",
+     "arguments": {
+      "order_id": "A17",
+      "amount": 18,
+      "reason": "arrived broken"
+     }
+    },
+    {
+     "t": 1798133768.2586071,
+     "kind": "flush",
+     "ms": 1.61
+    },
+    {
+     "t": 1798133768.2586281,
+     "kind": "kill",
+     "point": "K3",
+     "signal": "SIGKILL"
+    }
+   ],
+   "after": {
+    "ledger": [
+     {
+      "id": 1,
+      "order_id": "A17",
+      "amount_cents": 1800,
+      "reason": "arrived broken",
+      "at": 1798133768.255758
+     }
+    ],
+    "outbox": [],
+    "order_refunds": [
+     {
+      "refund_id": "rf_1",
+      "amount": 18.0,
+      "reason": "arrived broken",
+      "at": 1798133768.2563741
+     }
+    ]
+   }
+  },
+  {
+   "attempt": 2,
+   "started": 1798133768.772769,
+   "exit": 0,
+   "events": [
+    {
+     "t": 1798133769.224329,
+     "kind": "start",
+     "pid": 42935,
+     "model": "nvidia/nemotron-3.5-lightning:free"
+    },
+    {
+     "t": 1798133775.1690109,
+     "kind": "request",
+     "ok": true,
+     "s": 5.944,
+     "finish": "tool_calls"
+    },
+    {
+     "t": 1798133775.172416,
+     "kind": "flush",
+     "ms": 3.38
+    },
+    {
+     "t": 1798133775.172479,
+     "kind": "tool",
+     "name": "lookup_order",
+     "arguments": {
+      "order_id": "A17"
+     }
+    },
+    {
+     "t": 1798133775.175064,
+     "kind": "flush",
+     "ms": 2.14
+    },
+    {
+     "t": 1798133789.652669,
+     "kind": "request",
+     "ok": true,
+     "s": 14.478,
+     "finish": "tool_calls"
+    },
+    {
+     "t": 1798133789.655872,
+     "kind": "flush",
+     "ms": 3.18
+    },
+    {
+     "t": 1798133789.655926,
+     "kind": "tool",
+     "name": "send_receipt",
+     "arguments": {
+      "order_id": "A17",
+      "amount": 18
+     }
+    },
+    {
+     "t": 1798133789.65828,
+     "kind": "flush",
+     "ms": 1.53
+    },
+    {
+     "t": 1798133792.786397,
+     "kind": "request",
+     "ok": true,
+     "s": 3.128,
+     "finish": "stop"
+    },
+    {
+     "t": 1798133792.789283,
+     "kind": "flush",
+     "ms": 2.87
+    },
+    {
+     "t": 1798133792.789471,
+     "kind": "finish",
+     "answered": true,
+     "answer": "I've sent you a refund receipt for the $18 refund of the broken mug from order A17."
+    }
+   ],
+   "after": {
+    "ledger": [
+     {
+      "id": 1,
+      "order_id": "A17",
+      "amount_cents": 1800,
+      "reason": "arrived broken",
+      "at": 1798133768.255758
+     }
+    ],
+    "outbox": [
+     {
+      "id": 1,
+      "order_id": "A17",
+      "amount_cents": 1800,
+      "at": 1798133789.656061
+     }
+    ],
+    "order_refunds": [
+     {
+      "refund_id": "rf_1",
+      "amount": 18.0,
+      "reason": "arrived broken",
+      "at": 1798133768.2563741
+     }
+    ]
+   }
+  }
+ ]
+}

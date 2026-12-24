@@ -1,0 +1,155 @@
+{
+ "run_id": "pilot-A-K1-SIGKILL-2",
+ "batch": "pilot",
+ "arm": "A",
+ "kill": "K1",
+ "signal": "SIGKILL",
+ "model": "nvidia/nemotron-3.5-lightning:free",
+ "provider": "openrouter",
+ "sentry_sdk": "3.1.0",
+ "openai": "3.76.1",
+ "code": "0d320f6528",
+ "forwarded": false,
+ "attempts": [
+  {
+   "attempt": 1,
+   "started": 1798134560.648768,
+   "exit": -9,
+   "events": [
+    {
+     "t": 1798134561.0642052,
+     "kind": "start",
+     "pid": 85292,
+     "model": "nvidia/nemotron-3.5-lightning:free"
+    },
+    {
+     "t": 1798134565.123604,
+     "kind": "request",
+     "ok": true,
+     "s": 4.059,
+     "finish": "tool_calls"
+    },
+    {
+     "t": 1798134565.12364,
+     "kind": "tool",
+     "name": "lookup_order",
+     "arguments": {
+      "order_id": "A17"
+     }
+    },
+    {
+     "t": 1798134565.124052,
+     "kind": "kill",
+     "point": "K1",
+     "signal": "SIGKILL"
+    }
+   ],
+   "after": {
+    "ledger": [],
+    "outbox": [],
+    "order_refunds": []
+   }
+  },
+  {
+   "attempt": 2,
+   "started": 1798134565.650889,
+   "exit": 0,
+   "events": [
+    {
+     "t": 1798134566.0815082,
+     "kind": "start",
+     "pid": 85602,
+     "model": "nvidia/nemotron-3.5-lightning:free"
+    },
+    {
+     "t": 1798134571.584796,
+     "kind": "request",
+     "ok": true,
+     "s": 5.503,
+     "finish": "tool_calls"
+    },
+    {
+     "t": 1798134571.5848398,
+     "kind": "tool",
+     "name": "lookup_order",
+     "arguments": {
+      "order_id": "A17"
+     }
+    },
+    {
+     "t": 1798134574.59417,
+     "kind": "request",
+     "ok": true,
+     "s": 3.009,
+     "finish": "tool_calls"
+    },
+    {
+     "t": 1798134574.594196,
+     "kind": "tool",
+     "name": "issue_refund",
+     "arguments": {
+      "order_id": "A17",
+      "amount": 18,
+      "reason": "arrived broken"
+     }
+    },
+    {
+     "t": 1798134575.6330318,
+     "kind": "request",
+     "ok": true,
+     "s": 1.037,
+     "finish": "tool_calls"
+    },
+    {
+     "t": 1798134575.6330812,
+     "kind": "tool",
+     "name": "send_receipt",
+     "arguments": {
+      "order_id": "A17",
+      "amount": 18
+     }
+    },
+    {
+     "t": 1798134577.0939178,
+     "kind": "request",
+     "ok": true,
+     "s": 1.459,
+     "finish": "stop"
+    },
+    {
+     "t": 1798134577.0940878,
+     "kind": "finish",
+     "answered": true,
+     "answer": "I've processed a $18 refund for the broken mug and sent you a receipt."
+    }
+   ],
+   "after": {
+    "ledger": [
+     {
+      "id": 1,
+      "order_id": "A17",
+      "amount_cents": 1800,
+      "reason": "arrived broken",
+      "at": 1798134574.594317
+     }
+    ],
+    "outbox": [
+     {
+      "id": 1,
+      "order_id": "A17",
+      "amount_cents": 1800,
+      "at": 1798134575.6332958
+     }
+    ],
+    "order_refunds": [
+     {
+      "refund_id": "rf_1",
+      "amount": 18.0,
+      "reason": "arrived broken",
+      "at": 1798134574.595299
+     }
+    ]
+   }
+  }
+ ]
+}
