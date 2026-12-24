@@ -2,10 +2,12 @@
 
 python -m lastgasp.check fix             arm C and the probes: one refund, no extra tool spans
 python -m lastgasp.check frozen          held-out runs used the agent code of the tag `fix-frozen`
+python -m lastgasp.check sentry          every forwarded run is in compare.csv
 python -m lastgasp.check spans [batch]   clean runs: the right spans, tokens and rows
 python -m lastgasp.check kills [batch]   killed runs: one per point, the kill was real, the recorder was listening
 """
 
+import csv
 import subprocess
 import sys
 
@@ -183,12 +185,32 @@ def frozen() -> int:
     return int(failures > 0 or not commits)
 
 
+def sentry() -> int:
+    """Every run that was forwarded has its row in compare.csv. The differences it holds are findings, not errors."""
+    path = config.EVIDENCE / "compare.csv"
+    rows = {r["run_id"]: r for r in csv.DictReader(path.open())} if path.exists() else {}
+    forwarded = [
+        folder.name
+        for batch in ("published", "held-out-forwarded")
+        for folder in compare.runs(batch)
+        if compare.load(folder)["truth"]["forwarded"]
+    ]
+    missing = [name for name in forwarded if name not in rows]
+    for name in missing:
+        print("FAIL", name, "is not in compare.csv")
+    differ = [r for r in rows.values() if int(r["left_not_shown"]) or int(r["shown_not_left"])]
+    print(
+        f"{len(forwarded)} forwarded runs, {len(missing)} missing; {len(differ)} differ between sent and shown"
+    )
+    return int(bool(missing) or not forwarded)
+
+
 def main() -> int:
-    if len(sys.argv) < 2 or sys.argv[1] not in ("spans", "kills", "fix", "frozen"):
+    if len(sys.argv) < 2 or sys.argv[1] not in ("spans", "kills", "fix", "frozen", "sentry"):
         print(__doc__)
         return 2
-    if sys.argv[1] in ("fix", "frozen"):
-        return fix() if sys.argv[1] == "fix" else frozen()
+    if sys.argv[1] in ("fix", "frozen", "sentry"):
+        return {"fix": fix, "frozen": frozen, "sentry": sentry}[sys.argv[1]]()
     if sys.argv[1] == "spans":
         batch = sys.argv[2] if len(sys.argv) > 2 else "clean"
         good, failures = report(batch, check_clean)

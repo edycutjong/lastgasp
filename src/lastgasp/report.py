@@ -463,6 +463,11 @@ def section_price(rows: list[dict], clean: list[dict]) -> list[str]:
                     ]
                     for mode in ("answering", "refused", "silent")
                 ),
+                *(
+                    [["alone, straight to Sentry, no recorder", spread(direct)]]
+                    if (direct := [float(t["flush_ms"]) for t in timed if t["mode"] == "sentry"])
+                    else []
+                ),
             ],
         ),
         "The recorder is on the same machine: a real network adds its round trip to each flush that gets an answer.",
@@ -566,6 +571,128 @@ def section_held_out(batches: dict[str, list[dict]]) -> list[str]:
     return parts
 
 
+def saved_csv(name: str) -> list[dict]:
+    path = config.EVIDENCE / name
+    return list(csv.DictReader(path.open())) if path.exists() else []
+
+
+def section_shown() -> list[str]:
+    """What Sentry holds, from compare.csv (`python -m lastgasp.shown`, which needs a token)."""
+    rows = saved_csv("compare.csv")
+    if not rows:
+        return []
+
+    def total(found: list[dict], column: str) -> int:
+        return sum(int(r[column]) for r in found)
+
+    batches = {r["batch"]: None for r in rows}
+    lines = []
+    for batch in batches:
+        for arm in ARMS:
+            cell = [r for r in rows if r["batch"] == batch and r["arm"] == arm]
+            if not cell:
+                continue
+            killed = [r for r in cell if r["kill"] and r["money_moved"] == "True"]
+            lines.append(
+                [
+                    f"`{batch}` {arm}",
+                    len(cell),
+                    total(cell, "spans_left"),
+                    total(cell, "spans_shown"),
+                    total(cell, "left_not_shown"),
+                    total(cell, "shown_not_left"),
+                    len(killed),
+                    sum(r["refund_sign_left"] != "none" for r in killed),
+                    sum(r["refund_sign_shown"] != "none" for r in killed),
+                ]
+            )
+    rootless = [r for r in rows if r["dead_root_shown"] == "False" and int(r["dead_spans_left"] or 0)]
+    found = sum(int(r["dead_spans_shown"]) > 0 for r in rootless)
+    return [
+        "## What Sentry shows",
+        "Read back through Sentry's API by trace id, next to the envelopes that left the process (`compare.csv`).",
+        table(
+            [
+                "Batch and arm",
+                "Runs",
+                "Spans that left",
+                "Spans in Sentry",
+                "Left, not in Sentry",
+                "In Sentry, not left",
+                "Killed, money moved",
+                "of these, refund in what left",
+                "of these, refund in Sentry",
+            ],
+            lines,
+        ),
+        (
+            f"Dead runs whose root span never left: {len(rootless)} of them sent at least one span, and Sentry's API "
+            f"returned spans for {found} by trace id. How the Agents pages draw such a run is not something the API says."
+        ),
+    ]
+
+
+def section_pilot(grids: dict[str, list[dict]]) -> list[str]:
+    """The first grid, run before there was a Sentry project, next to the published one."""
+    if len(grids) < 2:
+        return []
+    lines = []
+    for batch, rows in grids.items():
+        after = {a: landed(rows, arm=a, kill=AFTER_MONEY) for a in ARMS}
+        lines.append(
+            [f"`{batch}`: no refund step or note", *arms_row("", after, lambda r: not visible(r))[1:]]
+        )
+        lines.append([f"`{batch}`: refunded twice", *arms_row("", after, twice)[1:]])
+    return [
+        "## The pilot, and the published runs",
+        (
+            "The pilot was the same grid, run before there was a Sentry project: nothing in it was forwarded. "
+            "Runs in which the money had moved (K2 to K5)."
+        ),
+        table(["", *ARM_NAMES], lines),
+    ]
+
+
+def section_cron() -> list[str]:
+    """The dead-run alert, from cron.csv (`python -m lastgasp.cron`)."""
+    rows = saved_csv("cron.csv")
+    if not rows:
+        return []
+    cases = {
+        "restart": "killed inside the refund, delivered again at once",
+        "dead": "killed inside the refund, never restarted",
+        "ok": "not killed",
+    }
+    return [
+        "## The dead-run alert",
+        (
+            "A Sentry Cron check-in around the run: `in_progress` before the first model call, `ok` after the last "
+            "step, `max_runtime` 1 minute. A probe of its own, arm A, one run for each row."
+        ),
+        table(
+            [
+                "Run",
+                "What happened",
+                "Check-ins that left",
+                "First check-in in Sentry",
+                "Monitor issue events, before and after",
+                "Seconds from kill to issue",
+            ],
+            [
+                [
+                    f"`{r['run_id']}`",
+                    cases[r["case"]] + ("" if r["outcome"] == "ok" else f" ({r['outcome']})"),
+                    r["check_ins_left"],
+                    r["check_ins_in_sentry"] or "not read",
+                    f"{r['issue_events_before'] or '?'} → {r['issue_events_after'] or '?'}",
+                    r["s_kill_to_issue"] or "no new event seen",
+                ]
+                for r in rows
+            ],
+        ),
+    ]
+
+
 def recorded_reasons() -> dict[str, str]:
     path = config.EVIDENCE / "shortfalls.json"
     return json.loads(path.read_text()) if path.exists() else {}
@@ -608,9 +735,9 @@ def main() -> int:
     write_csv("probes.csv", probes)
     write_csv("heldout.csv", [r for found in held_out.values() for r in found] + load_rows(heldout.CLEAN))
     parts = ["# Results", "Built by `uv run python -m lastgasp.report` from the saved runs. Do not edit."]
-    parts += section_top(rows)
+    parts += section_top(rows) + section_shown() + section_pilot(grids)
     parts += section_held_out(held_out) if held_out else []
-    parts += section_probes(probes, rows) + section_parts(rows) + section_price(rows, clean)
+    parts += section_probes(probes, rows) + section_cron() + section_parts(rows) + section_price(rows, clean)
     parts += section_seen(rows) + section_details(rows)
     (config.EVIDENCE / "RESULTS.md").write_text("\n\n".join(parts) + "\n")
     return 0

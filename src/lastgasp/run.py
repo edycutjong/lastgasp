@@ -38,7 +38,8 @@ def unused_port() -> int:
 
 
 def start_worker(folder: Path, dsn: str, run_id: str, attempt: int, options: argparse.Namespace, kill: bool):
-    command = [sys.executable, "-m", "lastgasp.agent", str(folder), "--run-id", run_id, "--arm", options.arm]
+    command = [sys.executable, "-m", getattr(options, "worker", "lastgasp.agent"), str(folder)]
+    command += ["--run-id", run_id, "--arm", options.arm]
     command += ["--attempt", str(attempt), "--model", options.model, "--dsn", dsn]
     outside = kill and options.kill == FROM_OUTSIDE
     if kill and not outside:
@@ -91,7 +92,8 @@ def one_run(recorder: Recorder, run_id: str, options: argparse.Namespace) -> dic
     recorder.output.touch()
 
     attempts, refused = [], getattr(options, "refuse", False)
-    for attempt in (1, 2) if options.kill else (1,):
+    redeliver = options.kill and getattr(options, "redeliver", True)
+    for attempt in (1, 2) if redeliver else (1,):
         started = time.time()
         dsn = f"http://refused@127.0.0.1:{unused_port()}/1" if refused and attempt == 1 else recorder.dsn
         if attempt == 1 and options.kill in SILENT_RECORDER:
