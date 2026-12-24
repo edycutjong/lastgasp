@@ -4,6 +4,7 @@ python -m lastgasp.compare hand        the rows of a batch as CSV
 """
 
 import csv
+import itertools
 import json
 import sys
 from pathlib import Path
@@ -80,6 +81,7 @@ def row(run: dict) -> dict:
     begin = next((e["t"] for e in first["events"] if e["kind"] == "start"), None)
     return {
         "run_id": truth["run_id"],
+        "batch": truth["batch"],
         "arm": truth["arm"],
         "kill": truth["kill"] or "",
         "signal": truth["signal"] or "",
@@ -88,6 +90,8 @@ def row(run: dict) -> dict:
         "sentry_sdk": truth["sentry_sdk"],
         "outcome": outcome(truth),
         "kill_reached": kill is not None,
+        "killed_at_s": truth.get("killed_at_s") or "",
+        "step_hit": step_hit(truth) if kill and truth.get("killed_at_s") else "",
         "s_start_to_kill": round(kill["t"] - begin, 2) if kill else "",
         "s_first_span_to_kill": round(kill["t"] - ended[0]["end_timestamp"], 2) if kill and ended else "",
         "chat_s": " ".join(f"{e['s']:.1f}" for e in first["events"] if e["kind"] == "request"),
@@ -102,10 +106,54 @@ def row(run: dict) -> dict:
         "refunds_attempted": sum(e["kind"] == "tool" and e["name"] == "issue_refund" for e in log),
         "ledger_rows": len(last["ledger"]),
         "ledger_usd": sum(p["amount_cents"] for p in last["ledger"]) / 100,
+        "payments": " ".join(f"{p['amount_cents'] / 100:.2f}" for p in last["ledger"]),
         "receipts": len(last["outbox"]),
         "requests": len(requests),
-        "tokens_in": sum(s["attributes"].get("gen_ai.usage.input_tokens", 0) for s in chats),
-        "tokens_out": sum(s["attributes"].get("gen_ai.usage.output_tokens", 0) for s in chats),
+        **tokens("", chats),
+        **tokens("restart_", of_attempt(chats, 2)),
+        "restart_requests": sum(s["attributes"].get("lastgasp.attempt") == 2 for s in chats),
+        "restart_refund_calls": sum(
+            e["kind"] == "tool" and e["name"] == "issue_refund"
+            for a in truth["attempts"][1:]
+            for e in a["events"]
+        ),
+        "dead_root_arrived": "invoke_agent" in steps(arrived),
+        "restart_links_to": link_target(run),
+        "order_repaired": any(e["kind"] == "decide" and e["repaired"] for e in log),
+        "agent_spans": sum(1 for s in run["ended"] if step(s)),
+        "intent_flush_ms": " ".join(
+            f"{e['ms']:.1f}" for e in log if e["kind"] == "flush" and e.get("after", "").startswith("intent")
+        ),
+        "code": truth.get("code", ""),
+    }
+
+
+def link_target(run: dict) -> str:
+    """The span of the dead run that the restarted run links to, if the restart has a link."""
+    roots = [s for s in of_attempt(run["arrived"], 2) if step(s) == "invoke_agent"]
+    links = [link["span_id"] for root in roots for link in root.get("links") or []]
+    names = {s["span_id"]: step(s) for s in of_attempt(run["arrived"], 1)}
+    return names.get(links[0], "a span that never arrived") if links else ""
+
+
+def step_hit(truth: dict) -> str:
+    """What the worker was doing when a kill from outside landed, read from its own event log."""
+    before = list(itertools.takewhile(lambda e: e["kind"] != "kill", truth["attempts"][0]["events"]))
+    calls = 1 + sum(e["kind"] == "request" for e in before)
+    last = before[-1]
+    if last["kind"] == "finish":
+        return "after the last step"
+    if last["kind"] == "request":
+        return f"between model call {calls - 1} and the next step"
+    if last["kind"] == "flush":
+        return f"after flush: {last['after']}"
+    return f"model call {calls}"
+
+
+def tokens(prefix: str, chats: list[dict]) -> dict:
+    return {
+        f"{prefix}tokens_{short}": sum(s["attributes"].get(f"gen_ai.usage.{name}", 0) for s in chats)
+        for short, name in (("in", "input_tokens"), ("out", "output_tokens"))
     }
 
 

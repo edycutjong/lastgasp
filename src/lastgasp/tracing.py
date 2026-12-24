@@ -64,9 +64,21 @@ def text_message(role: str, text: str) -> str:
 
 @contextmanager
 def agent_run(
-    *, run_id: str, arm: str, attempt: int, conversation_id: str, model: str, provider: str, ticket: str
+    *,
+    run_id: str,
+    arm: str,
+    attempt: int,
+    conversation_id: str,
+    model: str,
+    provider: str,
+    ticket: str,
+    earlier: dict | None = None,
 ):
-    """The root span. It is sent when the run ends, so a run that is killed never sends it."""
+    """The root span. It is sent when the run ends, so a run that is killed never sends it.
+
+    `earlier` is the trace of the process that died on the same ticket: the new run links to it.
+    """
+    links = [{"trace_id": earlier["trace_id"], "span_id": earlier["span_id"]}] if earlier else None
     with sentry_sdk.new_scope() as scope:
         scope.set_attribute("gen_ai.conversation.id", conversation_id)
         scope.set_attribute("gen_ai.agent.name", AGENT_NAME)
@@ -82,11 +94,42 @@ def agent_run(
                 "gen_ai.provider.name": provider,
                 "gen_ai.input.messages": text_message("user", ticket),
             },
+            links=links,
         ) as span:
             yield span
 
 
-def traced_tool(toolbox, name: str, arguments: dict) -> dict:
+def intent(tool: str, arguments: dict, key: str | None):
+    """A short span that says "about to do this". It has ended before the side effect starts, so it can be sent.
+
+    It has no `gen_ai` op, because Sentry would count a second `execute_tool` span as a second tool call.
+    """
+    attributes = {"sentry.op": "lastgasp.intent", "lastgasp.intent.tool": tool}
+    if key:
+        attributes["lastgasp.idempotency_key"] = key
+    for name in ("order_id", "amount"):
+        if isinstance(arguments.get(name), str | int | float):
+            attributes[f"lastgasp.intent.{name}"] = arguments[name]
+    with sentry_sdk.start_span(name=f"intent {tool}", attributes=attributes) as span:
+        return span
+
+
+def decide(toolbox, order_id: str) -> dict:
+    """After a restart: did the money move? The ledger answers, no model is asked."""
+    with sentry_sdk.start_span(
+        name="decide did_money_move",
+        attributes={"sentry.op": "lastgasp.decide", "lastgasp.idempotency_key": toolbox.key(order_id)},
+    ) as span:
+        answer = toolbox.did_money_move(order_id)
+        span.set_attribute("lastgasp.money_moved", answer["payment"] is not None)
+        span.set_attribute("lastgasp.order_repaired", answer["order_repaired"])
+        if answer["payment"]:
+            span.set_attribute("lastgasp.refund_id", answer["payment"]["refund_id"])
+            span.set_attribute("lastgasp.amount", answer["payment"]["amount"])
+        return answer
+
+
+def traced_tool(toolbox, name: str, arguments: dict, extra: dict | None = None) -> dict:
     """Run one tool inside its `execute_tool` span. A refusal goes back to the model and marks the span failed."""
     with sentry_sdk.start_span(
         name=f"execute_tool {name}",
@@ -96,6 +139,7 @@ def traced_tool(toolbox, name: str, arguments: dict) -> dict:
             "gen_ai.tool.name": name,
             "gen_ai.tool.description": DESCRIPTIONS.get(name, ""),
             "gen_ai.tool.call.arguments": json.dumps(arguments),
+            **(extra or {}),
         },
     ) as span:
         try:

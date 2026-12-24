@@ -12,10 +12,13 @@ from .config import ORDER_ID
 
 SHOP_SCHEMA = """
 CREATE TABLE orders (id TEXT PRIMARY KEY, items TEXT, total_cents INTEGER, status TEXT, refunds TEXT);
-CREATE TABLE outbox (id INTEGER PRIMARY KEY, order_id TEXT, amount_cents INTEGER, at REAL);
+CREATE TABLE outbox (id INTEGER PRIMARY KEY, order_id TEXT, amount_cents INTEGER, at REAL, key TEXT UNIQUE);
+CREATE TABLE tickets (id TEXT PRIMARY KEY, conversation_id TEXT, trace_id TEXT, span_id TEXT);
 """
 LEDGER_SCHEMA = """
-CREATE TABLE payments (id INTEGER PRIMARY KEY, order_id TEXT, amount_cents INTEGER, reason TEXT, at REAL);
+CREATE TABLE payments (
+  id INTEGER PRIMARY KEY, order_id TEXT, amount_cents INTEGER, reason TEXT, at REAL, key TEXT UNIQUE
+);
 """
 
 
@@ -43,24 +46,54 @@ class Store:
         row = self.shop.execute("SELECT * FROM orders WHERE id = ?", (order_id,)).fetchone()
         return dict(row) if row else None
 
-    def pay(self, order_id: str, amount_cents: int, reason: str) -> str:
+    def pay(self, order_id: str, amount_cents: int, reason: str, key: str | None = None) -> bool:
+        """Move money. With a key that was already used, nothing moves and the answer is False."""
         with self.ledger:
             cursor = self.ledger.execute(
-                "INSERT INTO payments (order_id, amount_cents, reason, at) VALUES (?, ?, ?, ?)",
-                (order_id, amount_cents, reason, time.time()),
+                "INSERT INTO payments (order_id, amount_cents, reason, at, key) VALUES (?, ?, ?, ?, ?) "
+                "ON CONFLICT (key) DO NOTHING",
+                (order_id, amount_cents, reason, time.time(), key),
             )
-        return f"rf_{cursor.lastrowid}"
+        return cursor.rowcount == 1
+
+    def last_payment(self, order_id: str) -> dict:
+        return self._payment("SELECT * FROM payments WHERE order_id = ? ORDER BY id DESC LIMIT 1", order_id)
+
+    def payment_for(self, key: str) -> dict | None:
+        return self._payment("SELECT * FROM payments WHERE key = ?", key)
+
+    def _payment(self, query: str, value: str) -> dict | None:
+        row = self.ledger.execute(query, (value,)).fetchone()
+        if row is None:
+            return None
+        payment = {"refund_id": f"rf_{row['id']}", "amount": row["amount_cents"] / 100}
+        return {**payment, "reason": row["reason"], "at": row["at"]}
 
     def note_refund_on_order(self, order_id: str, refund: dict) -> None:
         with self.shop:
             refunds = json.loads(self.order(order_id)["refunds"]) + [refund]
             self.shop.execute("UPDATE orders SET refunds = ? WHERE id = ?", (json.dumps(refunds), order_id))
 
-    def write_receipt(self, order_id: str, amount_cents: int) -> None:
+    def write_receipt(self, order_id: str, amount_cents: int, key: str | None = None) -> bool:
+        """Write a receipt. With a key that was already used, nothing is written and the answer is False."""
+        with self.shop:
+            cursor = self.shop.execute(
+                "INSERT INTO outbox (order_id, amount_cents, at, key) VALUES (?, ?, ?, ?) "
+                "ON CONFLICT (key) DO NOTHING",
+                (order_id, amount_cents, time.time(), key),
+            )
+        return cursor.rowcount == 1
+
+    def ticket(self, ticket_id: str) -> dict | None:
+        """Where the last process that worked on this ticket was seen: its conversation, trace and span."""
+        row = self.shop.execute("SELECT * FROM tickets WHERE id = ?", (ticket_id,)).fetchone()
+        return dict(row) if row else None
+
+    def remember_ticket(self, ticket_id: str, conversation_id: str, trace_id: str, span_id: str) -> None:
         with self.shop:
             self.shop.execute(
-                "INSERT INTO outbox (order_id, amount_cents, at) VALUES (?, ?, ?)",
-                (order_id, amount_cents, time.time()),
+                "INSERT OR REPLACE INTO tickets VALUES (?, ?, ?, ?)",
+                (ticket_id, conversation_id, trace_id, span_id),
             )
 
     def snapshot(self) -> dict:

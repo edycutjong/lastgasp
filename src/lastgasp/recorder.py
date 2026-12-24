@@ -25,6 +25,8 @@ PLACEHOLDER_KEY = "lastgasp"
 class Recorder:
     def __init__(self, upstream_dsn: str | None = None):
         self.output: Path | None = None
+        self.answering = threading.Event()  # cleared: connections open, nothing is read, saved or answered
+        self.answering.set()
         self.upstream = urlsplit(upstream_dsn) if upstream_dsn else None
         self._forwarded: list[dict] = []
         self._queue: queue.Queue = queue.Queue()
@@ -49,6 +51,7 @@ class Recorder:
         return answers
 
     def __exit__(self, *_exc) -> None:
+        self.answering.set()
         self._queue.join()
         self.server.shutdown()
         self.server.server_close()
@@ -56,6 +59,10 @@ class Recorder:
     def _handler(recorder):
         class Handler(BaseHTTPRequestHandler):
             def do_POST(self):
+                if not recorder.answering.is_set():
+                    recorder.answering.wait()
+                    self.close_connection = True
+                    return
                 body = self.rfile.read(int(self.headers.get("content-length", 0)))
                 if self.headers.get("content-encoding") == "gzip":
                     body = gzip.decompress(body)

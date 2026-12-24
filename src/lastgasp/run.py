@@ -10,6 +10,7 @@ overwritten.
 import argparse
 import json
 import shutil
+import signal
 import subprocess
 import sys
 import time
@@ -17,13 +18,15 @@ from importlib.metadata import version
 from pathlib import Path
 
 from . import config
-from .agent import ARMS, KILL_POINTS
+from .agent import ARMS, KILL_POINTS, PROBES
 from .recorder import Recorder
 from .store import Store
 
 SCRATCH = "scratch"
 SETTLE_S = 0.5  # time for bytes already on the wire to be read after a kill
 RUN_TIMEOUT_S = 300
+FROM_OUTSIDE = "time"  # held-out runs: killed by the harness at a set second, not at a kill point
+SILENT_RECORDER = ("P2", "P3")  # probes in which the first attempt talks to a server that never answers
 
 
 def start_worker(
@@ -31,20 +34,44 @@ def start_worker(
 ):
     command = [sys.executable, "-m", "lastgasp.agent", str(folder), "--run-id", run_id, "--arm", options.arm]
     command += ["--attempt", str(attempt), "--model", options.model, "--dsn", recorder.dsn]
-    if kill:
+    outside = kill and options.kill == FROM_OUTSIDE
+    if kill and not outside:
         command += ["--kill", options.kill, "--signal", options.signal]
     with (folder / f"stderr-{attempt}.log").open("w") as errors:
         try:
-            code = subprocess.run(command, check=False, stderr=errors, timeout=RUN_TIMEOUT_S).returncode
+            worker = subprocess.Popen(command, stderr=errors)
+            if outside:
+                kill_from_outside(worker, folder, options)
+            code = worker.wait(timeout=RUN_TIMEOUT_S)
         except subprocess.TimeoutExpired:
+            worker.kill()
+            worker.wait()
             code = "timeout"
     time.sleep(SETTLE_S)
     return code
 
 
+def kill_from_outside(worker: subprocess.Popen, folder: Path, options: argparse.Namespace) -> None:
+    """Send the signal `options.at_s` seconds after the worker logged its start, wherever it is by then."""
+    while not (started := [e for e in events(folder, 1) if e["kind"] == "start"]):
+        if worker.poll() is not None:
+            return
+        time.sleep(0.002)
+    time.sleep(max(0.0, started[0]["t"] + options.at_s - time.time()))
+    if worker.poll() is None:
+        note = {"t": time.time(), "kind": "kill", "point": FROM_OUTSIDE, "signal": options.signal}
+        worker.send_signal(getattr(signal, options.signal))
+        with (folder / "events-1.jsonl").open("a") as log:
+            log.write(json.dumps(note) + "\n")
+
+
 def events(folder: Path, attempt: int) -> list[dict]:
     path = folder / f"events-{attempt}.jsonl"
-    return [json.loads(line) for line in path.read_text().splitlines()] if path.exists() else []
+    if not path.exists():
+        return []
+    # a line that is still being written has no newline yet
+    lines = [json.loads(line) for line in path.read_text().splitlines(keepends=True) if line.endswith("\n")]
+    return sorted(lines, key=lambda e: e["t"])
 
 
 def one_run(recorder: Recorder, run_id: str, options: argparse.Namespace) -> dict:
@@ -60,9 +87,12 @@ def one_run(recorder: Recorder, run_id: str, options: argparse.Namespace) -> dic
     attempts = []
     for attempt in (1, 2) if options.kill else (1,):
         started = time.time()
+        if attempt == 1 and options.kill in SILENT_RECORDER:
+            recorder.answering.clear()
         code = start_worker(
             folder, recorder, run_id, attempt, options, kill=bool(options.kill) and attempt == 1
         )
+        recorder.answering.set()
         log = events(folder, attempt)
         attempts.append(
             {"attempt": attempt, "started": started, "exit": code, "events": log, "after": store.snapshot()}
@@ -79,6 +109,7 @@ def one_run(recorder: Recorder, run_id: str, options: argparse.Namespace) -> dic
         "arm": options.arm,
         "kill": options.kill,
         "signal": options.signal if options.kill else None,
+        "killed_at_s": getattr(options, "at_s", None),
         "model": config.MODELS[options.model].model,
         "provider": config.MODELS[options.model].provider,
         "sentry_sdk": version("sentry-sdk"),
@@ -141,7 +172,7 @@ def summary(truth: dict) -> str:
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--clean", type=int, metavar="N", help="N runs without a kill")
-    parser.add_argument("--kill", choices=list(KILL_POINTS))
+    parser.add_argument("--kill", choices=[*KILL_POINTS, *PROBES])
     parser.add_argument("--signal", choices=["SIGKILL", "SIGTERM"], default="SIGKILL")
     parser.add_argument("--arm", choices=list(ARMS), default="A")
     parser.add_argument("--model", choices=list(config.MODELS), default=config.MAIN_MODEL)
@@ -152,6 +183,8 @@ def main() -> None:
     options = parser.parse_args()
     if bool(options.clean) == bool(options.kill):
         parser.error("choose either --clean N or --kill K1..K5")
+    if options.kill in PROBES and options.arm != "C":
+        parser.error("the probes are about arm C")
     upstream = config.sentry_dsn() if options.forward else None
     if options.forward and not upstream:
         parser.error("--forward needs SENTRY_DSN")
