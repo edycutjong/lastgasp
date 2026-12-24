@@ -51,6 +51,6 @@ def test_the_short_view_says_what_got_out_and_what_the_ledger_holds():
 
     text = compare.short(found)
 
-    assert "refund in that trace           none" in text
+    assert "refund step or note in it      none" in text
     assert "2 refunds, $36.00" in text
     assert "money moved" not in compare.short({**found, "kill": ""})

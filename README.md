@@ -32,7 +32,7 @@ process gets the same ticket. The table counts the 32 runs per setup (`--arm` in
 \* The fix's payment key does that, not its tracing. Sending more often does not stop a second payment. In C the
 restarted model still asked for the refund again in 13 of 32 runs.
 
-- **Flushing (sending at once) after every step gets the model's request out, but not the step.** Killed inside the
+- **Flushing (sending at once) after every step gets the model's request out, but not the step the process dies in.** Killed inside the
   refund step itself, B's trace had no refund step in 10 of 10 runs. In all 10 the model had asked for one, which
   does not say that it ran. A showed neither in 10 of 10. C had a refund step (5 runs) or its note (5 runs).
 - **Without a signal handler, SIGTERM was hardly kinder than SIGKILL.** SIGTERM is the polite "please stop" that
@@ -95,14 +95,14 @@ scratch-A-K2-SIGKILL-1  (ok)
   ended before the process died  chat > lookup_order > chat
   arrived at the recorder        chat > lookup_order
   money moved before the kill    yes
-  refund in that trace           none
+  refund step or note in it      none
   ledger at the end              2 refunds, $36.00
 
 scratch-C-K2-SIGKILL-1  (ok)
   ended before the process died  chat > lookup_order > chat > intent issue_refund
   arrived at the recorder        chat > lookup_order > chat > intent issue_refund
   money moved before the kill    yes
-  refund in that trace           intent only
+  refund step or note in it      intent only
   ledger at the end              1 refund, $18.00
 ```
 
@@ -157,8 +157,8 @@ removed from spans, and stack variables and source lines are off. So that one mo
 ## Limits
 
 - **The timing matters.** The refund here is one local database write, done within milliseconds of the model
-  asking for it. With a payment call of several seconds, the model's decision to refund could have been sent before
-  the kill.
+  asking for it. With a payment call of several seconds, even the default delivery could have sent that decision
+  before the kill.
 - One ticket, one agent, one Mac. Setup C ran after A and B, not mixed with them.
 - The recorder is local, so an upload takes milliseconds. Over a real network a process can die in the middle of one.
 - "About to refund" is not a payment. Killed between that note and the ledger write, the trace announces a refund

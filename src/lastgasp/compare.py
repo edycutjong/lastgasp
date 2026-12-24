@@ -192,7 +192,7 @@ def short(found: dict) -> str:
         moved = "yes" if found["money_moved"] else "no"
         sign = "none" if found["trace_refund"] == "neither" else found["trace_refund"]
         lines.append(f"  money moved before the kill    {moved}")
-        lines.append(f"  refund in that trace           {sign}")
+        lines.append(f"  refund step or note in it      {sign}")
     count = found["ledger_rows"]
     lines.append(
         f"  ledger at the end              {count} refund{'' if count == 1 else 's'}, ${found['ledger_usd']:.2f}"
