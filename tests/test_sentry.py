@@ -1,12 +1,15 @@
 """Reading Sentry back and the dead-run probe. Real SDK, real worker process, real kill; scripted model, no Sentry."""
 
+import json
 import socket
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import pytest
 from conftest import API_KEY
 
-from lastgasp import compare, cron, run, sentry_api, shown
+from lastgasp import compare, config, cron, report, run, sentry_api, shown
 from lastgasp.recorder import Recorder, scan
 
 
@@ -110,3 +113,58 @@ def test_probe_row_reads_status_and_issue_time(scripted, options):
     assert found["issue_events_after"] == 1
     assert 88 <= found["s_kill_to_issue"] <= 91
     assert cron.row("cron-dead-1", FakeApi(check_in, issues), 1)["s_kill_to_issue"] == ""
+
+
+class PagedSpans(BaseHTTPRequestHandler):
+    """Answers like Sentry's events endpoint: one rate limit, then two pages."""
+
+    def do_GET(self):
+        self.server.asked.append((self.path, self.headers["authorization"]))
+        if len(self.server.asked) == 1:
+            self.send_response(429)
+            self.send_header("content-length", "0")
+            self.end_headers()
+            return
+        second = "cursor=0%3A100%3A0" in self.path
+        data = json.dumps({"data": [{"id": "b" if second else "a"}]}).encode()
+        self.send_response(200)
+        more = "false" if second else "true"
+        self.send_header("link", f'<u>; rel="next"; results="{more}"; cursor="0:100:0"')
+        self.send_header("content-length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def log_message(self, *_args):
+        pass
+
+
+def test_spans_follow_the_pages_and_wait_out_a_rate_limit(monkeypatch):
+    server = ThreadingHTTPServer(("127.0.0.1", 0), PagedSpans)
+    server.asked = []
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    monkeypatch.setattr(sentry_api.time, "sleep", lambda _seconds: None)
+    api = sentry_api.Api("https://k@o12.ingest.us.sentry.io/34", "made-up-token")
+    api.base = f"http://127.0.0.1:{server.server_port}/api/0"
+    assert api.spans(["t1", "t2"], ["id"]) == [{"id": "a"}, {"id": "b"}]
+    server.shutdown()
+    path, auth = server.asked[-1]
+    assert path.startswith("/api/0/organizations/12/events/?") and "trace%3A%5Bt1%2Ct2%5D" in path
+    assert auth == "Bearer made-up-token"
+
+
+def test_the_probe_command_runs_forwards_and_saves_its_row(scripted, monkeypatch):
+    """The whole command against a second recorder standing in for Sentry, and a made-up API."""
+    with Recorder() as fake_sentry:
+        fake_sentry.output = config.DATA.parent / "forwarded.jsonl"
+        monkeypatch.setenv("SENTRY_DSN", fake_sentry.dsn)
+        monkeypatch.setattr(cron, "token", lambda: "made-up-token")
+        monkeypatch.setattr(cron, "Api", lambda: FakeApi("", []))
+        monkeypatch.setattr(cron, "POLL_S", 0.05)
+        monkeypatch.setattr(cron, "WAIT_S", 0.2)
+        monkeypatch.setattr("sys.argv", ["cron", "dead"])
+        assert cron.main() == 0
+        assert '"type":"check_in"' in fake_sentry.output.read_text().replace("\\", "").replace(" ", "")
+    saved = cron.old_rows()
+    assert saved["cron-dead-1"]["check_ins_left"] == "in_progress"
+    assert saved["cron-dead-1"]["check_ins_in_sentry"] == "absent"
+    assert "The dead-run alert" in "\n".join(report.section_cron())
