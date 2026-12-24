@@ -9,8 +9,10 @@ overwritten.
 
 import argparse
 import json
+import platform
 import shutil
 import signal
+import socket
 import subprocess
 import sys
 import time
@@ -29,11 +31,15 @@ FROM_OUTSIDE = "time"  # held-out runs: killed by the harness at a set second, n
 SILENT_RECORDER = ("P2", "P3")  # probes in which the first attempt talks to a server that never answers
 
 
-def start_worker(
-    folder: Path, recorder: Recorder, run_id: str, attempt: int, options: argparse.Namespace, kill: bool
-):
+def unused_port() -> int:
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        return probe.getsockname()[1]
+
+
+def start_worker(folder: Path, dsn: str, run_id: str, attempt: int, options: argparse.Namespace, kill: bool):
     command = [sys.executable, "-m", "lastgasp.agent", str(folder), "--run-id", run_id, "--arm", options.arm]
-    command += ["--attempt", str(attempt), "--model", options.model, "--dsn", recorder.dsn]
+    command += ["--attempt", str(attempt), "--model", options.model, "--dsn", dsn]
     outside = kill and options.kill == FROM_OUTSIDE
     if kill and not outside:
         command += ["--kill", options.kill, "--signal", options.signal]
@@ -84,14 +90,13 @@ def one_run(recorder: Recorder, run_id: str, options: argparse.Namespace) -> dic
     recorder.output = folder / "envelopes.jsonl"
     recorder.output.touch()
 
-    attempts = []
+    attempts, refused = [], getattr(options, "refuse", False)
     for attempt in (1, 2) if options.kill else (1,):
         started = time.time()
+        dsn = f"http://refused@127.0.0.1:{unused_port()}/1" if refused and attempt == 1 else recorder.dsn
         if attempt == 1 and options.kill in SILENT_RECORDER:
             recorder.answering.clear()
-        code = start_worker(
-            folder, recorder, run_id, attempt, options, kill=bool(options.kill) and attempt == 1
-        )
+        code = start_worker(folder, dsn, run_id, attempt, options, kill=bool(options.kill) and attempt == 1)
         recorder.answering.set()
         log = events(folder, attempt)
         attempts.append(
@@ -109,6 +114,8 @@ def one_run(recorder: Recorder, run_id: str, options: argparse.Namespace) -> dic
         "arm": options.arm,
         "kill": options.kill,
         "signal": options.signal if options.kill else None,
+        "platform": platform.platform(),
+        "refused": refused,
         "killed_at_s": getattr(options, "at_s", None),
         "model": config.MODELS[options.model].model,
         "provider": config.MODELS[options.model].provider,
@@ -179,6 +186,9 @@ def main() -> None:
     parser.add_argument("--batch", default=SCRATCH, help="folder under evidence/runs/")
     parser.add_argument("--runs", type=int, default=1)
     parser.add_argument("--first", type=int, default=1, help="number of the first run")
+    parser.add_argument(
+        "--refuse", action="store_true", help="probe: no server listens during the first attempt"
+    )
     parser.add_argument("--forward", action="store_true", help="also send every envelope to the real DSN")
     options = parser.parse_args()
     if bool(options.clean) == bool(options.kill):
@@ -189,7 +199,9 @@ def main() -> None:
     if options.forward and not upstream:
         parser.error("--forward needs SENTRY_DSN")
 
-    cell = "clean" if options.clean else f"{options.kill}-{options.signal}"
+    cell = (
+        "clean" if options.clean else f"{options.kill}-{options.signal}{'-refused' if options.refuse else ''}"
+    )
     with Recorder(upstream) as recorder:
         for number in range(options.first, options.first + (options.clean or options.runs)):
             print(

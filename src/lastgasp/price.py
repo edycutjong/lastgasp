@@ -8,7 +8,6 @@ silent      the connection opens and nobody ever answers
 """
 
 import csv
-import socket
 import sys
 import tempfile
 from importlib.metadata import version
@@ -18,14 +17,9 @@ import sentry_sdk
 
 from . import config, tracing
 from .recorder import Recorder
+from .run import unused_port
 
 TIMES = {"answering": 50, "refused": 50, "silent": 5}
-
-
-def unused_port() -> int:
-    with socket.socket() as probe:
-        probe.bind(("127.0.0.1", 0))
-        return probe.getsockname()[1]
 
 
 def measure(mode: str, dsn: str, log: Path) -> list[dict]:

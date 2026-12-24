@@ -98,3 +98,14 @@ def test_probe_sentry_does_not_answer_and_the_refund_goes_ahead(scripted, option
     _, row = killed(options, "P3")
     assert (row["money_moved"], row["trace_refund"], row["ledger_rows"]) == (True, "neither", 1)
     assert float(row["intent_flush_ms"].split()[0]) >= 1900
+
+
+def test_probe_connection_refused_loses_the_intent_and_the_refund_goes_ahead(scripted, options):
+    with Recorder() as recorder:
+        one_run(recorder, "c1", options(arm="C", kill="K2", refuse=True))
+    run = compare.load(config.EVIDENCE / "runs" / "test" / "c1")
+    row = compare.row(run)
+    assert check_killed(run) == []
+    assert (row["money_moved"], row["trace_refund"], row["ledger_rows"]) == (True, "neither", 1)
+    assert row["decide_money_moved"] is True
+    assert float(row["intent_flush_ms"].split()[0]) < 1000  # it fails fast: the agent cannot tell from the time

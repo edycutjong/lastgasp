@@ -93,6 +93,8 @@ def row(run: dict) -> dict:
         "model": truth["model"],
         "sentry_sdk": truth["sentry_sdk"],
         "outcome": outcome(truth),
+        "sent_to_sentry": bool(truth["forwarded"]),
+        "refused": truth.get("refused", False),
         "kill_reached": kill is not None,
         "killed_at_s": truth.get("killed_at_s") or "",
         "step_hit": step_hit(truth) if kill and truth.get("killed_at_s") else "",
