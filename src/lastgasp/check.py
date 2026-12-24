@@ -1,7 +1,7 @@
 """Checks over the saved evidence.
 
 python -m lastgasp.check spans [batch]   clean runs: the right spans, tokens and rows
-python -m lastgasp.check kills [batch]   killed runs: one per point, and the kill was real
+python -m lastgasp.check kills [batch]   killed runs: one per point, the kill was real, the recorder was listening
 """
 
 import sys
@@ -11,6 +11,19 @@ from .agent import KILL_POINTS
 from .compare import of_attempt, steps
 
 EXIT_CODES = {"SIGKILL": -9, "SIGTERM": -15}
+
+
+def undelivered(run: dict, attempt: int) -> list[str]:
+    """A process that exits normally delivers everything it ended. If it did not, the recorder is broken, not Sentry."""
+    ended, arrived = of_attempt(run["ended"], attempt), of_attempt(run["arrived"], attempt)
+    lost = {s["span_id"] for s in ended} - {s["span_id"] for s in arrived}
+    problems = [f"{len(lost)} spans of finished attempt {attempt} did not arrive"] if lost else []
+    if "invoke_agent" not in steps(arrived):
+        problems.append(f"finished attempt {attempt} has no root span")
+    if run["foreign"]:
+        problems.append(f"{run['foreign']} spans of another run")
+    refused = [f["status"] for f in run["truth"]["forwarded"] or [] if f["status"] != 200]
+    return problems + ([f"Sentry answered {refused}"] if refused else [])
 
 
 def check_clean(run: dict) -> list[str]:
@@ -43,9 +56,7 @@ def check_clean(run: dict) -> list[str]:
     conversations = {s["attributes"].get("gen_ai.conversation.id") for s in gen_ai}
     expect(len(conversations) == 1 and None not in conversations, f"conversation ids {conversations}")
     expect(len({s["trace_id"] for s in spans}) == 1, "more than one trace")
-    lost = {s["span_id"] for s in run["ended"]} - {s["span_id"] for s in spans}
-    expect(not lost, f"{len(lost)} ended spans did not arrive")
-    return problems
+    return problems + undelivered(run, 1)
 
 
 def check_killed(run: dict) -> list[str]:
@@ -71,7 +82,7 @@ def check_killed(run: dict) -> list[str]:
     expect(
         len(truth["attempts"]) == 2 and truth["attempts"][1]["exit"] == 0, "the restarted run did not finish"
     )
-    return problems
+    return problems + undelivered(run, 2)
 
 
 def reached(run: dict) -> bool:
@@ -83,7 +94,14 @@ def report(batch: str, check) -> tuple[list[dict], int]:
     for folder in compare.runs(batch):
         run = compare.load(folder)
         if run["truth"]["kill"] and not reached(run):
-            print("miss", folder.name, "the model never got to the kill point")
+            row = compare.row(run)
+            broken = "timeout" if row["timeout"] else "provider error" if row["api_error"] else None
+            failures += bool(broken)
+            print(
+                *("FAIL", folder.name, broken)
+                if broken
+                else ("miss", folder.name, "never got to the kill point")
+            )
             continue
         problems = check(run)
         failures += bool(problems)
@@ -98,9 +116,10 @@ def main() -> int:
         print(__doc__)
         return 2
     if sys.argv[1] == "spans":
-        good, failures = report(sys.argv[2] if len(sys.argv) > 2 else "clean", check_clean)
+        batch = sys.argv[2] if len(sys.argv) > 2 else "clean"
+        good, failures = report(batch, check_clean)
         print(f"{len(good)} clean runs good, {failures} failed")
-        return int(failures > 0 or len(good) < 5)
+        return int(failures > 0 or len(good) < (5 if batch == "clean" else 1))
     good, failures = report(sys.argv[2] if len(sys.argv) > 2 else "hand", check_killed)
     missing = sorted(set(KILL_POINTS) - {run["truth"]["kill"] for run in good})
     print(f"{len(good)} killed runs good, {failures} failed, points without a run: {missing or 'none'}")

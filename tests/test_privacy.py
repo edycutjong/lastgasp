@@ -1,19 +1,33 @@
 """Nothing from this machine or account may leave in an envelope, or sit in the committed evidence."""
 
 import getpass
+import json
 import socket
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import pytest
 from conftest import API_KEY
 
 from lastgasp import config
 from lastgasp.recorder import Recorder, read_items, scan
-from lastgasp.run import one_run
+from lastgasp.run import one_run, summary
+from lastgasp.tracing import hide_home
 
 HOST = socket.gethostname()
 PRIVATE = [HOST, HOST.split(".")[0], str(Path.home()), API_KEY, "user_abc"]
 COMMITTED = config.ROOT / "evidence"
+
+
+def real_secrets():
+    """The keys configured on this machine, if any. Read before the fixtures replace them."""
+    for model in config.MODELS.values():
+        try:
+            yield config.api_key(model)
+        except SystemExit:
+            pass
+    if dsn := config.sentry_dsn():
+        yield urlsplit(dsn).username
 
 
 def envelopes(run_id):
@@ -42,21 +56,35 @@ def test_captured_error_is_clean(scripted, options):
     assert scan(text, PRIVATE) == []
 
 
-def test_real_dsn_key_is_not_saved_and_the_body_is_forwarded_unchanged(scripted, options, tmp_path):
+def test_forwarding_swaps_only_the_key(scripted, options, tmp_path):
+    real_key = "public-dsn-key"
     with Recorder() as sentry:
-        sentry.key, sentry.output = "0123456789abcdef0123456789abcdef", tmp_path / "sentry.jsonl"
-        with Recorder(sentry.dsn) as recorder:
-            one_run(recorder, "r1", options())
-        assert recorder.forwarded and all(f["status"] == 200 for f in recorder.forwarded)
-    text, sent = envelopes("r1"), sentry.output.read_text()
-    assert sentry.key not in text and sentry.key in sent
-    assert text.count("\n") == sent.count("\n")
-    received = {line.partition('"envelope"')[2].replace(sentry.key, "DSN_KEY") for line in sent.splitlines()}
-    assert received == {line.partition('"envelope"')[2] for line in text.splitlines()}
+        sentry.output = tmp_path / "sentry.jsonl"
+        with Recorder(sentry.dsn.replace("lastgasp@", f"{real_key}@")) as recorder:
+            truth = one_run(recorder, "r1", options())
+    assert truth["forwarded"] and all(f["status"] == 200 for f in truth["forwarded"])
+
+    saved = [json.loads(line)["envelope"] for line in envelopes("r1").splitlines()]
+    sent = [json.loads(line)["envelope"] for line in sentry.output.read_text().splitlines()]
+    assert not any(real_key in e for e in saved) and all(real_key in e.partition("\n")[0] for e in sent)
+    assert [e.partition("\n")[2] for e in saved] == [e.partition("\n")[2] for e in sent]
+
+
+def test_a_refused_forward_is_recorded(scripted, options):
+    with Recorder("http://key@127.0.0.1:9/1") as recorder:  # nothing listens on port 9
+        truth = one_run(recorder, "r1", options())
+    assert truth["forwarded"] and all(f["status"] == "URLError" for f in truth["forwarded"])
+    assert "NOT ACCEPTED BY SENTRY" in summary(truth)
+
+
+def test_bare_home_path_is_hidden():
+    assert hide_home({"a": [str(Path.home()), f"file -b {Path.home()}/x/python3"]}) == {
+        "a": ["~/", "file -b ~/python3"]
+    }
 
 
 def test_committed_evidence_is_clean():
-    secrets = [*PRIVATE, getpass.getuser()]
+    secrets = [*PRIVATE, getpass.getuser(), *real_secrets()]
     for path in (p for p in COMMITTED.rglob("*") if p.is_file()):
         assert scan(path.read_text(), secrets) == [], path
 

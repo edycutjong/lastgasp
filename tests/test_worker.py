@@ -55,3 +55,18 @@ def test_kill_point_the_model_never_reaches(scripted, options):
         truth = one_run(recorder, "r1", options(kill="K4"))
     assert [a["exit"] for a in truth["attempts"]] == [0]
     assert not compare.row(saved("r1"))["kill_reached"]
+
+
+def test_check_fails_when_the_recorder_was_deaf(scripted, options):
+    with Recorder() as recorder:
+        one_run(recorder, "r1", options(kill="K2"))
+    run = saved("r1")
+    assert check_killed({**run, "arrived": []}) != []
+    assert check_killed({**run, "foreign": 1}) != []
+
+
+def test_a_kept_run_is_never_overwritten(scripted, options):
+    with Recorder() as recorder:
+        one_run(recorder, "r1", options())
+        with pytest.raises(SystemExit):
+            one_run(recorder, "r1", options())

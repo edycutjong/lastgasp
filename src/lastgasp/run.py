@@ -1,7 +1,10 @@
 """Start the worker, let it die (or not), deliver the ticket again, and save what happened.
 
 python -m lastgasp.run --clean 5                    five runs that nobody kills
-python -m lastgasp.run --arm A --kill K2 --signal SIGKILL --batch hand
+python -m lastgasp.run --arm A --kill K2 --signal SIGKILL
+
+Runs land in evidence/runs/scratch, which git ignores, unless --batch names a batch to keep. A kept run is never
+overwritten.
 """
 
 import argparse
@@ -18,6 +21,7 @@ from .agent import KILL_POINTS
 from .recorder import Recorder
 from .store import Store
 
+SCRATCH = "scratch"
 SETTLE_S = 0.5  # time for bytes already on the wire to be read after a kill
 RUN_TIMEOUT_S = 300
 
@@ -44,6 +48,8 @@ def events(folder: Path, attempt: int) -> list[dict]:
 
 
 def one_run(recorder: Recorder, run_id: str, options: argparse.Namespace) -> dict:
+    if options.batch != SCRATCH and evidence_folder(options.batch, run_id).exists():
+        raise SystemExit(f"{run_id} is already saved; pick another --batch or --first")
     folder = config.DATA / options.batch / run_id
     if folder.exists():
         shutil.rmtree(folder)
@@ -77,16 +83,20 @@ def one_run(recorder: Recorder, run_id: str, options: argparse.Namespace) -> dic
         "provider": config.MODELS[options.model].provider,
         "sentry_sdk": version("sentry-sdk"),
         "openai": version("openai"),
-        "forwarded": bool(recorder.upstream),
+        "forwarded": recorder.forwarded() if recorder.upstream else False,
         "attempts": attempts,
     }
     save(folder, truth)
     return truth
 
 
+def evidence_folder(batch: str, run_id: str) -> Path:
+    return config.EVIDENCE / "runs" / batch / run_id
+
+
 def save(folder: Path, truth: dict) -> None:
     """Copy one run into evidence/: what arrived, what ended inside the process, and what really happened."""
-    target = config.EVIDENCE / "runs" / truth["batch"] / truth["run_id"]
+    target = evidence_folder(truth["batch"], truth["run_id"])
     if target.exists():
         shutil.rmtree(target)
     target.mkdir(parents=True)
@@ -110,6 +120,9 @@ def summary(truth: dict) -> str:
             f"#{a['attempt']} exit {a['exit']} | chat s {times} | {', '.join(tools)} | "
             f"ledger {[p['amount_cents'] / 100 for p in rows['ledger']]} receipts {len(rows['outbox'])}"
         )
+    refused = [f["status"] for f in truth["forwarded"] or [] if f["status"] != 200]
+    if refused:
+        parts.append(f"NOT ACCEPTED BY SENTRY: {refused}")
     return "\n   ".join(parts)
 
 
@@ -120,14 +133,13 @@ def main() -> None:
     parser.add_argument("--signal", choices=["SIGKILL", "SIGTERM"], default="SIGKILL")
     parser.add_argument("--arm", choices=["A", "B"], default="A")
     parser.add_argument("--model", choices=list(config.MODELS), default=config.MAIN_MODEL)
-    parser.add_argument("--batch", default=None, help="folder under evidence/runs/")
+    parser.add_argument("--batch", default=SCRATCH, help="folder under evidence/runs/")
     parser.add_argument("--runs", type=int, default=1)
     parser.add_argument("--first", type=int, default=1, help="number of the first run")
     parser.add_argument("--forward", action="store_true", help="also send every envelope to the real DSN")
     options = parser.parse_args()
     if bool(options.clean) == bool(options.kill):
         parser.error("choose either --clean N or --kill K1..K5")
-    options.batch = options.batch or ("clean" if options.clean else "hand")
     upstream = config.sentry_dsn() if options.forward else None
     if options.forward and not upstream:
         parser.error("--forward needs SENTRY_DSN")

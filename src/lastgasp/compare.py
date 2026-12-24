@@ -1,6 +1,11 @@
-"""Put the trace that arrived next to what really happened. One saved run in, one row out."""
+"""Put the trace that arrived next to what really happened. One saved run in, one row out.
 
+python -m lastgasp.compare hand        the rows of a batch as CSV
+"""
+
+import csv
 import json
+import sys
 from pathlib import Path
 
 from . import config
@@ -11,11 +16,9 @@ STEP_OPS = ("gen_ai.chat", "gen_ai.execute_tool", "lastgasp.intent", "lastgasp.d
 
 def load(folder: Path) -> dict:
     ended = [json.loads(line) for line in (folder / "ended.jsonl").read_text().splitlines()]
-    return {
-        "truth": json.loads((folder / "truth.json").read_text()),
-        "ended": ended,
-        "arrived": read_spans(folder / "envelopes.jsonl"),
-    }
+    truth, arrived = json.loads((folder / "truth.json").read_text()), read_spans(folder / "envelopes.jsonl")
+    mine = [s for s in arrived if s["attributes"].get("lastgasp.run_id") == truth["run_id"]]
+    return {"truth": truth, "ended": ended, "arrived": mine, "foreign": len(arrived) - len(mine)}
 
 
 def runs(batch: str) -> list[Path]:
@@ -69,6 +72,7 @@ def row(run: dict) -> dict:
         "exit": first["exit"],
         "model": truth["model"],
         "sentry_sdk": truth["sentry_sdk"],
+        "timeout": any(a["exit"] == "timeout" for a in truth["attempts"]),
         "api_error": any(not e["ok"] for e in requests),
         "kill_reached": kill is not None,
         "s_start_to_kill": round(kill["t"] - begin, 2) if kill else "",
@@ -81,7 +85,7 @@ def row(run: dict) -> dict:
         "money_moved": bool(first["after"]["ledger"]),
         "trace_refund": evidence_of(arrived, "issue_refund"),
         "receipt_written": bool(first["after"]["outbox"]),
-        "trace_receipt": evidence_of(arrived, "send_receipt"),
+        "trace_receipt": evidence_of(arrived, "send_receipt") if first["after"]["outbox"] else "",
         "refunds_attempted": sum(e["kind"] == "tool" and e["name"] == "issue_refund" for e in log),
         "ledger_rows": len(last["ledger"]),
         "ledger_usd": sum(p["amount_cents"] for p in last["ledger"]) / 100,
@@ -90,3 +94,14 @@ def row(run: dict) -> dict:
         "tokens_in": sum(s["attributes"].get("gen_ai.usage.input_tokens", 0) for s in chats),
         "tokens_out": sum(s["attributes"].get("gen_ai.usage.output_tokens", 0) for s in chats),
     }
+
+
+def main() -> None:
+    rows = [row(load(folder)) for folder in runs(sys.argv[1])]
+    writer = csv.DictWriter(sys.stdout, fieldnames=list(rows[0]), lineterminator="\n")
+    writer.writeheader()
+    writer.writerows(rows)
+
+
+if __name__ == "__main__":
+    main()

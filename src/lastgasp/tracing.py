@@ -43,7 +43,7 @@ def hide_home(value):
         return {k: hide_home(v) for k, v in value.items()}
     if isinstance(value, list):
         return [hide_home(v) for v in value]
-    return re.sub(re.escape(HOME) + r"[^\s\"']*/", "~/", value) if isinstance(value, str) else value
+    return re.sub(re.escape(HOME) + r"([^\s\"']*/)?", "~/", value) if isinstance(value, str) else value
 
 
 def scrub_error(event: dict, _hint: dict) -> dict:
