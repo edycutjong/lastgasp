@@ -18,7 +18,8 @@ One folder per run, `runs/<batch>/<run id>/`:
 | `hand` | 7 | one SIGKILL at each of K1 to K5, one SIGTERM at K2, and one K4 run that never got to its kill point; a first look, not part of any published count |
 
 `uv run python -m lastgasp.report` rebuilds `RESULTS.md`, `runs.csv`, `probes.csv` and `heldout.csv` from these folders.
-`price.csv` holds the timings of `python -m lastgasp.price`. `OBSERVATIONS.md` is written by hand: what stood out when
+`price.csv` holds the timings of `python -m lastgasp.price`. `heldout-provider-errors.txt` holds the provider's messages for the held-out
+runs it refused, copied from the workers' error output, account id removed. `OBSERVATIONS.md` is written by hand: what stood out when
 reading the traces, with run ids.
 
 `uv run python -m lastgasp.check` with `spans`, `kills`, `kills pilot`, `fix` or `frozen` reads these files again;

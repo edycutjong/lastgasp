@@ -25,12 +25,12 @@ Runs in which the money had moved before the kill (K2 to K5).
 \* The unique key does that. It checks the key; it is not a finding.
 
 - **Flushing after every step is not enough.** Arm B shows every step that ended, and in 10 of 10 runs it still hides the refund the process died in.
-- **SIGTERM is no kinder than SIGKILL.** No sign of the refund, arm A: SIGKILL 15 of 16, SIGTERM 14 of 16. Arm B: 5 of 16 and 5 of 16.
+- **Without a handler, SIGTERM is hardly kinder than SIGKILL.** No sign of the refund, arm A: SIGKILL 15 of 16, SIGTERM 14 of 16. Arm B: 5 of 16 and 5 of 16.
 - **The fix can show less than arm B.** After SIGKILL at K3 the finished refund span arrived in 5 of 5 runs of arm B and 0 of 5 of arm C, which has the intent span only, because it does not flush after every step.
 
 ## Why
 
-A span is sent only after it ends, in batches about every 5 seconds. At K2 the refund span had not ended, so there was nothing to send. The model call that asked for the refund had ended just before the kill (arm A, both signals: {spread(ended_ms, ' ms')}) and was still waiting for its batch. Two things in this setup matter here: the refund is one local database write, done within that time, and the batch timer starts early, with the platform check the `openai` client does on its first request. With a payment call of several seconds the decision could have been sent.
+A span is sent only after it ends, in batches about every 5 seconds. At K2 the refund span had not ended, so there was nothing to send. The model call that asked for the refund had ended just before the kill (arm A, both signals: median 1.3 ms, 0.9 to 2.0 ms (n=10)) and was still waiting for its batch. Two things in this setup matter here: the refund is one local database write, done within that time, and the batch timer starts early, with the platform check the `openai` client does on its first request. With a payment call of several seconds the decision could have been sent.
 
 ## Setup
 
@@ -56,7 +56,7 @@ Batch `held-out`, 6 moments for each arm:
 | A | 6 | 0 | 0 of 6 | 2 | 0 of 2 | 1 of 2 |
 | C | 5 | 0 | 4 of 5 | 3 | 3 of 3 (1 intent only) | 0 of 3 |
 
-| Run | Signal | Second | Landed in | Money moved before the kill | Steps that arrived | Refunds after the restart |
+| Run | Signal | Second | Landed in | Money moved before the kill | Steps that arrived | Refunds in the ledger at the end |
 |---|---|---|---|---|---|---|
 | A-1 | SIGKILL | 0.701 | model call 2 | no | `none` | 1 |
 | A-2 | SIGTERM | 1.082 | model call 3 (provider error, not counted) | yes | `none` | 1 |
@@ -77,7 +77,9 @@ Batch `held-out`, 6 moments for each arm:
 
 Where only the restart was lost to the provider, the dead run's trace is still good. With those runs, a sign of the refund arrived in: arm A 0 of 3; arm C 4 of 4. A whole run takes about 1.6 s (arm A) and 2.0 s (arm C), less than one 5-second batch, so nothing arriving from arm A is what to expect.
 
-Short of the plan: moment 6 has no counted run in arm C. In `C-6` the kill landed and the trace arrived, but the restart got HTTP 429 from Groq ("requests per day (RPD): Limit 100, Used 100"), and so did the three retries.
+Stopped by the provider before any kill, so without a restart: `C-6-retry-1`, `C-6-retry-2`, `C-6-retry-3`.
+
+Short of the plan: moment 6 has no counted run in arm C. In `C-6` the kill landed and the trace arrived, but the restart got HTTP 429 from Groq ("requests per day (RPD): Limit 100, Used 100"), and so did the three retries (`heldout-provider-errors.txt`).
 
 ## What the fix does not catch
 

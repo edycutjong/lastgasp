@@ -136,6 +136,7 @@ def section_top(rows: list[dict]) -> list[str]:
             "reached Sentry", "left the process"
         )
     [r["ms_last_chat_to_kill"] for r in inside["A"]]
+    ended_ms = [r["ms_last_chat_to_kill"] for r in inside["A"]]
     soft = {a: landed(after[a], signal="SIGTERM") for a in ARMS}
     hard = {a: landed(after[a], signal="SIGKILL") for a in ARMS}
     k3 = {a: landed(rows, arm=a, kill="K3", signal="SIGKILL") for a in ARMS}
@@ -188,7 +189,7 @@ def section_top(rows: list[dict]) -> list[str]:
         (
             f"- **Flushing after every step is not enough.** Arm B shows every step that ended, and in "
             f"{share(inside['B'], lambda r: not visible(r))} runs it still hides the refund the process died in.\n"
-            f"- **SIGTERM is no kinder than SIGKILL.** No sign of the refund, arm A: SIGKILL "
+            f"- **Without a handler, SIGTERM is hardly kinder than SIGKILL.** No sign of the refund, arm A: SIGKILL "
             f"{share_of(hard['A'], trace_refund='neither')}, SIGTERM {share_of(soft['A'], trace_refund='neither')}. Arm B: "
             f"{share_of(hard['B'], trace_refund='neither')} and {share_of(soft['B'], trace_refund='neither')}.\n"
             f"- **The fix can show less than arm B.** After SIGKILL at K3 the finished refund span arrived in "
@@ -511,7 +512,7 @@ def section_held_out(batches: dict[str, list[dict]]) -> list[str]:
                     "Landed in",
                     "Money moved before the kill",
                     "Steps that arrived",
-                    "Refunds after the restart",
+                    "Refunds in the ledger at the end",
                 ],
                 [
                     [
@@ -539,6 +540,15 @@ def section_held_out(batches: dict[str, list[dict]]) -> list[str]:
             + " and ".join(f"{heldout.median_length(a):.1f} s (arm {a})" for a in heldout.ARMS)
             + ", less than one 5-second batch, so nothing arriving from arm A is what to expect."
         )
+        early = [
+            r["run_id"].removeprefix(f"{batch}-")
+            for r in rows
+            if not r["kill_reached"] and r["outcome"] != "unreached"
+        ]
+        if early:
+            parts.append(
+                f"Stopped by the provider before any kill, so without a restart: {', '.join(f'`{r}`' for r in early)}."
+            )
         parts += [f"Short of the plan: {why}" for cell, why in recorded_reasons().items() if cell == batch]
     return parts
 
