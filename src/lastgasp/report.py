@@ -131,7 +131,7 @@ def section_top(rows: list[dict]) -> list[str]:
     sentence, lists = headline(rows)
     first, good = rows[0], landed(rows)
     sent = all(r["sent_to_sentry"] for r in good)
-    if not sent:
+    if not (sent and sentry_agrees(rows)):
         sentence = sentence.replace("The Sentry trace", "The trace that left the process").replace(
             "reached Sentry", "left the process"
         )
@@ -435,6 +435,18 @@ def section_probes(rows: list[dict], grid: list[dict]) -> list[str]:
     ]
 
 
+def direct_to_sentry(timed: list[dict]) -> list[list]:
+    """The row for flushes sent with no recorder in between, and how many of those spans Sentry returned."""
+    direct = [t for t in timed if t["mode"] == "sentry"]
+    if not direct:
+        return []
+    arrived = direct[0].get("in_sentry")
+    said = f"Sentry returns {arrived} of {len(direct)} spans" if arrived else "arrival not checked"
+    return [
+        [f"alone, straight to Sentry, no recorder ({said})", spread([float(t["flush_ms"]) for t in direct])]
+    ]
+
+
 def section_price(rows: list[dict], clean: list[dict]) -> list[str]:
     path = config.EVIDENCE / "price.csv"
     timed = list(csv.DictReader(path.open())) if path.exists() else []
@@ -463,11 +475,7 @@ def section_price(rows: list[dict], clean: list[dict]) -> list[str]:
                     ]
                     for mode in ("answering", "refused", "silent")
                 ),
-                *(
-                    [["alone, straight to Sentry, no recorder", spread(direct)]]
-                    if (direct := [float(t["flush_ms"]) for t in timed if t["mode"] == "sentry"])
-                    else []
-                ),
+                *direct_to_sentry(timed),
             ],
         ),
         "The recorder is on the same machine: a real network adds its round trip to each flush that gets an answer.",
@@ -601,12 +609,13 @@ def section_shown() -> list[str]:
                     total(cell, "spans_shown"),
                     total(cell, "left_not_shown"),
                     total(cell, "shown_not_left"),
+                    total(cell, "envelopes_refused"),
                     len(killed),
                     sum(r["refund_sign_left"] != "none" for r in killed),
                     sum(r["refund_sign_shown"] != "none" for r in killed),
                 ]
             )
-    rootless = [r for r in rows if r["dead_root_shown"] == "False" and int(r["dead_spans_left"] or 0)]
+    rootless = [r for r in rows if r["dead_root_left"] == "False" and int(r["dead_spans_left"] or 0)]
     found = sum(int(r["dead_spans_shown"]) > 0 for r in rootless)
     return [
         "## What Sentry shows",
@@ -619,6 +628,7 @@ def section_shown() -> list[str]:
                 "Spans in Sentry",
                 "Left, not in Sentry",
                 "In Sentry, not left",
+                "Envelopes Sentry refused",
                 "Killed, money moved",
                 "of these, refund in what left",
                 "of these, refund in Sentry",
@@ -658,39 +668,70 @@ def section_cron() -> list[str]:
     rows = saved_csv("cron.csv")
     if not rows:
         return []
-    cases = {
-        "restart": "killed inside the refund, delivered again at once",
-        "dead": "killed inside the refund, never restarted",
-        "ok": "not killed",
-    }
     return [
         "## The dead-run alert",
         (
             "A Sentry Cron check-in around the run: `in_progress` before the first model call, `ok` after the last "
-            "step, `max_runtime` 1 minute. A probe of its own, arm A, one run for each row."
+            "step, `max_runtime` 1 minute. A probe of its own, arm A, one run for each row. Sentry counts that "
+            "minute from the start of the clock minute (read in its source, not measured here), so each run started "
+            "at second 2 of one; a run started late in a minute has only the seconds that are left."
         ),
         table(
             [
                 "Run",
                 "What happened",
                 "Check-ins that left",
-                "First check-in in Sentry",
+                "Each attempt's check-in in Sentry",
                 "Monitor issue events, before and after",
-                "Seconds from kill to issue",
+                f"Seconds from kill until a poll saw a new event (every {cron_poll_s()} s)",
             ],
             [
                 [
                     f"`{r['run_id']}`",
-                    cases[r["case"]] + ("" if r["outcome"] == "ok" else f" ({r['outcome']})"),
+                    what_happened(r),
                     r["check_ins_left"],
                     r["check_ins_in_sentry"] or "not read",
                     f"{r['issue_events_before'] or '?'} → {r['issue_events_after'] or '?'}",
-                    r["s_kill_to_issue"] or "no new event seen",
+                    new_event(r),
                 ]
                 for r in rows
             ],
         ),
     ]
+
+
+def what_happened(row: dict) -> str:
+    cases = {
+        "restart": "killed inside the refund, delivered again at once",
+        "dead": "killed inside the refund, never restarted",
+        "ok": "not killed",
+    }
+    said = cases[row["case"]] if row["killed_utc"] or row["case"] == "ok" else "meant to be killed, was not"
+    return said + ("" if row["outcome"] == "ok" else f" ({row['outcome']})")
+
+
+def new_event(row: dict) -> str:
+    before, after = row["issue_events_before"], row["issue_events_after"]
+    if before == "" or after == "":
+        return "not read"
+    if int(after) <= int(before):
+        return "no new event"
+    return row["s_kill_to_seen"] or "new event"
+
+
+def cron_poll_s() -> int:
+    from .cron import POLL_S  # imported here: cron.py imports this module
+
+    return POLL_S
+
+
+def sentry_agrees(rows: list[dict]) -> bool:
+    """Every run the headline is read from is in compare.csv, with no span that left and is not in Sentry."""
+    checked = {r["run_id"]: r for r in saved_csv("compare.csv")}
+    read_from = landed(rows, arm="A", kill="K2", signal="SIGKILL")
+    return bool(read_from) and all(
+        r["run_id"] in checked and int(checked[r["run_id"]]["left_not_shown"]) == 0 for r in read_from
+    )
 
 
 def recorded_reasons() -> dict[str, str]:

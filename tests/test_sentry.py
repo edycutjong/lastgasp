@@ -1,5 +1,6 @@
 """Reading Sentry back and the dead-run probe. Real SDK, real worker process, real kill; scripted model, no Sentry."""
 
+import argparse
 import json
 import socket
 import threading
@@ -9,7 +10,7 @@ from pathlib import Path
 import pytest
 from conftest import API_KEY
 
-from lastgasp import compare, config, cron, report, run, sentry_api, shown
+from lastgasp import check, compare, config, cron, report, run, sentry_api, shown
 from lastgasp.recorder import Recorder, scan
 
 
@@ -98,21 +99,21 @@ class FakeApi:
         return self.issues, None
 
 
-def test_probe_row_reads_status_and_issue_time(scripted, options):
+def test_the_probe_row_and_the_table_say_what_sentry_answered(scripted, options):
     with Recorder() as recorder:
-        truth = run.one_run(
+        run.one_run(
             recorder,
             "cron-dead-1",
             options(batch=cron.BATCH, kill="K2", worker="lastgasp.cron_worker", redeliver=False),
         )
-    killed = next(e["t"] for e in truth["attempts"][0]["events"] if e["kind"] == "kill")
     check_in = cron.check_ins("cron-dead-1")[0]["check_in_id"]
-    issues = [{"count": "1", "lastSeen": cron.utc(killed + 90).replace(" ", "T") + "Z"}]
-    found = cron.row("cron-dead-1", FakeApi(check_in, issues), 0)
+    found = cron.row("cron-dead-1", FakeApi(check_in, [{"count": "1"}]), 0)
     assert found["check_ins_in_sentry"] == "timeout"
     assert found["issue_events_after"] == 1
-    assert 88 <= found["s_kill_to_issue"] <= 91
-    assert cron.row("cron-dead-1", FakeApi(check_in, issues), 1)["s_kill_to_issue"] == ""
+    assert report.new_event({**found, "s_kill_to_seen": 80}) == 80
+    assert report.new_event({**found, "issue_events_before": 1}) == "no new event"
+    assert report.new_event({**found, "issue_events_before": ""}) == "not read"
+    assert report.what_happened(found) == "killed inside the refund, never restarted"
 
 
 class PagedSpans(BaseHTTPRequestHandler):
@@ -168,3 +169,51 @@ def test_the_probe_command_runs_forwards_and_saves_its_row(scripted, monkeypatch
     assert saved["cron-dead-1"]["check_ins_left"] == "in_progress"
     assert saved["cron-dead-1"]["check_ins_in_sentry"] == "absent"
     assert "The dead-run alert" in "\n".join(report.section_cron())
+
+
+class StandInSpans:
+    """Returns for each trace what the saved envelopes hold, as Sentry would if it lost nothing."""
+
+    def __init__(self, runs: list[dict]):
+        self.rows = [
+            {
+                "id": s["span_id"],
+                "trace": s["trace_id"],
+                "span.op": s["attributes"].get("sentry.op"),
+                "span.description": s["name"],
+            }
+            for found in runs
+            for s in found["arrived"]
+        ]
+
+    def spans(self, traces, _fields):
+        return [dict(row) for row in self.rows if row["trace"] in traces]
+
+
+def test_from_forwarded_runs_to_the_table_and_the_check(scripted, monkeypatch):
+    with Recorder() as fake_sentry:
+        fake_sentry.output = config.DATA.parent / "forwarded.jsonl"
+        with Recorder(fake_sentry.dsn) as recorder:
+            for arm in ("A", "C"):
+                run.one_run(
+                    recorder,
+                    f"published-{arm}-K2-SIGKILL-1",
+                    argparse.Namespace(
+                        batch="published", arm=arm, kill="K2", signal="SIGKILL", model=config.MAIN_MODEL
+                    ),
+                )
+    runs = shown.forwarded_runs(["published"])
+    assert [r["truth"]["forwarded"][0]["status"] for r in runs] == [200, 200]
+    monkeypatch.setattr(shown, "Api", lambda: StandInSpans(runs))
+    monkeypatch.setattr(shown, "SETTLE_AFTER_SEND_S", 0)
+    monkeypatch.setattr(shown, "BETWEEN_READS_S", 0)
+    monkeypatch.setattr("sys.argv", ["shown", "published"])
+    assert shown.main() == 0
+    assert check.sentry() == 0
+
+    rows = report.load_rows("published")
+    assert report.sentry_agrees(rows)
+    text = "\n".join(report.section_shown())
+    assert "| `published` A | 1 |" in text and "| `published` C | 1 |" in text
+    # arm A's killed run sent nothing at all, so only arm C's is a trace without its root
+    assert "Dead runs whose root span never left: 1 of them sent at least one span" in text

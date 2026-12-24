@@ -24,6 +24,10 @@ RETRIES = 5
 class SentryError(Exception):
     """The API refused a request. The message holds the status and Sentry's own words, never the token."""
 
+    def __init__(self, message: str, status: int | None = None):
+        super().__init__(message)
+        self.status = status
+
 
 def token() -> str | None:
     if value := os.environ.get("SENTRY_AUTH_TOKEN"):
@@ -70,7 +74,11 @@ class Api:
                     time.sleep(min(60.0, max(2.0, reset - time.time())))
                     continue
                 detail = error.read(300).decode("utf-8", "replace")
-                raise SentryError(f"HTTP {error.code} for {path}: {detail}") from None
+                raise SentryError(f"HTTP {error.code} for {path}: {detail}", error.code) from None
+            except OSError as error:  # no connection, or no answer in time
+                if attempt == RETRIES - 1:
+                    raise SentryError(f"{type(error).__name__} for {path}") from None
+                time.sleep(2.0**attempt)
         raise SentryError(f"no answer for {path}")
 
     def spans(self, trace_ids: list[str], fields: list[str]) -> list[dict]:
@@ -78,6 +86,8 @@ class Api:
         query = [("dataset", "spans"), ("statsPeriod", "14d"), ("per_page", "100"), ("project", self.project)]
         query += [("query", f"trace:[{','.join(trace_ids)}]"), ("sampling", "HIGHEST_ACCURACY")]
         query += [("field", field) for field in fields]
+        if "timestamp" in fields:
+            query += [("sort", "timestamp")]  # without an order, rows can move between pages
         rows, cursor = [], None
         while True:
             page = query + ([("cursor", cursor)] if cursor else [])
