@@ -1,0 +1,42 @@
+{
+ "run_id": "held-out-C-6-retry-3",
+ "batch": "held-out",
+ "arm": "C",
+ "kill": "time",
+ "signal": "SIGTERM",
+ "killed_at_s": 1.157,
+ "model": "openai/gpt-oss-20b",
+ "provider": "groq",
+ "sentry_sdk": "3.1.0",
+ "openai": "3.76.1",
+ "code": "9e9189417b",
+ "forwarded": false,
+ "attempts": [
+  {
+   "attempt": 1,
+   "started": 1798138313.4139059,
+   "exit": 1,
+   "events": [
+    {
+     "t": 1798138314.058005,
+     "kind": "start",
+     "pid": 99721,
+     "model": "openai/gpt-oss-20b"
+    },
+    {
+     "t": 1798138314.225566,
+     "kind": "request",
+     "ok": false,
+     "s": 0.166,
+     "error": "RateLimitError",
+     "status": 429
+    }
+   ],
+   "after": {
+    "ledger": [],
+    "outbox": [],
+    "order_refunds": []
+   }
+  }
+ ]
+}

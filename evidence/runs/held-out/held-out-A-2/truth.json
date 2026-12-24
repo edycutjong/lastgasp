@@ -1,0 +1,169 @@
+{
+ "run_id": "held-out-A-2",
+ "batch": "held-out",
+ "arm": "A",
+ "kill": "time",
+ "signal": "SIGTERM",
+ "killed_at_s": 1.082,
+ "model": "openai/gpt-oss-20b",
+ "provider": "groq",
+ "sentry_sdk": "3.1.0",
+ "openai": "3.76.1",
+ "code": "5194098e8f",
+ "forwarded": false,
+ "attempts": [
+  {
+   "attempt": 1,
+   "started": 1798137403.436361,
+   "exit": -15,
+   "events": [
+    {
+     "t": 1798137403.850165,
+     "kind": "start",
+     "pid": 73070,
+     "model": "openai/gpt-oss-20b"
+    },
+    {
+     "t": 1798137404.180556,
+     "kind": "request",
+     "ok": true,
+     "s": 0.33,
+     "finish": "tool_calls"
+    },
+    {
+     "t": 1798137404.18063,
+     "kind": "tool",
+     "name": "lookup_order",
+     "arguments": {
+      "order_id": "A17"
+     }
+    },
+    {
+     "t": 1798137404.63535,
+     "kind": "request",
+     "ok": true,
+     "s": 0.454,
+     "finish": "tool_calls"
+    },
+    {
+     "t": 1798137404.6354718,
+     "kind": "tool",
+     "name": "issue_refund",
+     "arguments": {
+      "amount": 18,
+      "order_id": "A17",
+      "reason": "Item arrived broken"
+     }
+    },
+    {
+     "t": 1798137404.9385788,
+     "kind": "kill",
+     "point": "time",
+     "signal": "SIGTERM"
+    }
+   ],
+   "after": {
+    "ledger": [
+     {
+      "id": 1,
+      "order_id": "A17",
+      "amount_cents": 1800,
+      "reason": "Item arrived broken",
+      "at": 1798137404.635916,
+      "key": null
+     }
+    ],
+    "outbox": [],
+    "order_refunds": [
+     {
+      "refund_id": "rf_1",
+      "amount": 18.0,
+      "reason": "Item arrived broken",
+      "at": 1798137404.6386712
+     }
+    ]
+   }
+  },
+  {
+   "attempt": 2,
+   "started": 1798137405.451654,
+   "exit": 1,
+   "events": [
+    {
+     "t": 1798137405.881634,
+     "kind": "start",
+     "pid": 73110,
+     "model": "openai/gpt-oss-20b"
+    },
+    {
+     "t": 1798137406.46593,
+     "kind": "request",
+     "ok": true,
+     "s": 0.584,
+     "finish": "tool_calls"
+    },
+    {
+     "t": 1798137406.465964,
+     "kind": "tool",
+     "name": "lookup_order",
+     "arguments": {
+      "order_id": "A17"
+     }
+    },
+    {
+     "t": 1798137406.712873,
+     "kind": "request",
+     "ok": true,
+     "s": 0.247,
+     "finish": "tool_calls"
+    },
+    {
+     "t": 1798137406.712899,
+     "kind": "tool",
+     "name": "send_receipt",
+     "arguments": {
+      "amount": 18,
+      "order_id": "A17"
+     }
+    },
+    {
+     "t": 1798137406.820225,
+     "kind": "request",
+     "ok": false,
+     "s": 0.107,
+     "error": "RateLimitError",
+     "status": 429
+    }
+   ],
+   "after": {
+    "ledger": [
+     {
+      "id": 1,
+      "order_id": "A17",
+      "amount_cents": 1800,
+      "reason": "Item arrived broken",
+      "at": 1798137404.635916,
+      "key": null
+     }
+    ],
+    "outbox": [
+     {
+      "id": 1,
+      "order_id": "A17",
+      "amount_cents": 1800,
+      "at": 1798137406.713017,
+      "key": null
+     }
+    ],
+    "order_refunds": [
+     {
+      "refund_id": "rf_1",
+      "amount": 18.0,
+      "reason": "Item arrived broken",
+      "at": 1798137404.6386712
+     }
+    ]
+   }
+  }
+ ]
+}

@@ -11,6 +11,7 @@ import time
 from pathlib import Path
 
 from . import config
+from .agent import SIDE_EFFECTS
 from .recorder import read_spans
 
 STEP_OPS = ("gen_ai.chat", "gen_ai.execute_tool", "lastgasp.intent", "lastgasp.decide", "gen_ai.invoke_agent")
@@ -158,8 +159,8 @@ def step_hit(truth: dict) -> str:
         return "after the last step"
     if last["kind"] == "request":
         return f"between model call {calls - 1} and the next step"
-    if last["kind"] == "flush":
-        return f"after flush: {last['after']}"
+    if last["kind"] == "tool" and truth["arm"] == "C" and last["name"] in SIDE_EFFECTS:
+        return f"the flush before {last['name']}"  # its flush had not been logged yet
     return f"model call {calls}"
 
 

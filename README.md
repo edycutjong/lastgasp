@@ -2,7 +2,8 @@
 
 Kill a refund agent around every tool call, then compare the trace that got out with the payment ledger.
 
-Built for the Sentry Agent Tracing Challenge on DEV. Work in progress.
+Built for the Sentry Agent Tracing Challenge on DEV. Work in progress. The numbers are in
+[`evidence/RESULTS.md`](evidence/RESULTS.md).
 
 ```bash
 uv sync
@@ -11,6 +12,7 @@ export OPENROUTER_API_KEY=...                  # the default model is a `:free` 
 uv run python -m lastgasp.run --clean 1        # one real run
 uv run python -m lastgasp.run --kill K2        # kill it just after the money moved, then deliver the ticket again
 uv run python -m lastgasp.compare scratch      # what arrived next to what happened
+uv run python -m lastgasp.report               # rebuild evidence/RESULTS.md from the saved runs, no key needed
 ```
 
 The shop, its customer and the money are invented. The model, its tool calls, the Sentry SDK, the spans, the

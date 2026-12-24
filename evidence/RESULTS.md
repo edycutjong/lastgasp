@@ -116,6 +116,38 @@ Only agent steps are listed. HTTP and subprocess spans that the SDK adds by itse
 | ledger check after the restart | at K2 it wrote the missing refund on the order in 10 of 10 runs |
 | link to the dead run | 38 of 38 restarts carry one; it points to: `intent issue_refund` 20; `intent send_receipt` 12; `a span that never arrived` 3; `invoke_agent` 3 |
 
+## Held-out test
+
+A second model, `openai/gpt-oss-20b`, killed from outside at random moments that were drawn before the runs, after the fix was frozen (tag `fix-frozen`). The same moments and signals for both arms, as fractions of each arm's median run.
+
+Batch `held-out`, 6 moments for each arm:
+
+| Arm | Kills landed | Finished first | Any span arrived | Money had moved | of these, refund in the trace | of these, refunded twice |
+|---|---|---|---|---|---|---|
+| A | 6 | 0 | 0 of 6 | 2 | 0 of 2 | 1 of 2 |
+| C | 5 | 0 | 4 of 5 | 3 | 3 of 3 | 0 of 3 |
+
+| Run | Signal | Second | Landed in | Money moved | Steps that arrived | Refunds in the ledger |
+|---|---|---|---|---|---|---|
+| A-1 | SIGKILL | 0.701 | model call 2 | no | `none` | 1 |
+| A-2 | SIGTERM | 1.082 | model call 3 (provider error, not counted) | yes | `none` | 1 |
+| A-2-retry-1 | SIGTERM | 1.082 | model call 2 | no | `none` | 1 |
+| A-3 | SIGKILL | 0.409 | model call 1 | no | `none` | 1 |
+| A-4 | SIGTERM | 0.681 | model call 2 | no | `none` | 1 |
+| A-5 | SIGKILL | 1.143 | model call 3 | yes | `none` | 2 |
+| A-6 | SIGTERM | 0.922 | model call 3 | yes | `none` | 1 |
+| C-1 | SIGKILL | 0.879 | model call 3 | yes | `chat > lookup_order > chat > intent issue_refund` | 1 |
+| C-2 | SIGTERM | 1.358 | model call 4 | yes | `chat > lookup_order > chat > intent issue_refund > issue_refund > chat > intent send_receipt > send_receipt > invoke_agent` | 1 |
+| C-3 | SIGKILL | 0.513 | model call 1 | no | `none` | 1 |
+| C-4 | SIGTERM | 0.854 | model call 2 | no | `chat > lookup_order > invoke_agent` | 1 |
+| C-5 | SIGKILL | 1.434 | model call 4 | yes | `chat > lookup_order > chat > intent issue_refund > issue_refund > chat > intent send_receipt` | 1 |
+| C-6 | SIGTERM | 1.157 | model call 3 (provider error, not counted) | yes | `chat > lookup_order > chat > intent issue_refund > issue_refund > invoke_agent` | 1 |
+| C-6-retry-1 | SIGTERM | 1.157 |  (provider error, not counted) | no | `chat > invoke_agent` | 0 |
+| C-6-retry-2 | SIGTERM | 1.157 |  (provider error, not counted) | no | `chat > invoke_agent` | 0 |
+| C-6-retry-3 | SIGTERM | 1.157 |  (provider error, not counted) | no | `chat > invoke_agent` | 0 |
+
+Short of the plan: moment 6 has no counted run in arm C. In `C-6` the kill landed and the trace arrived, but Groq's limit of 100 requests a day ran out during the restart; the three retries failed for the same reason.
+
 ## What it costs
 
 | One intent flush | Milliseconds |

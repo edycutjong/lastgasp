@@ -1,0 +1,200 @@
+{
+ "run_id": "held-out-C-5",
+ "batch": "held-out",
+ "arm": "C",
+ "kill": "time",
+ "signal": "SIGKILL",
+ "killed_at_s": 1.434,
+ "model": "openai/gpt-oss-20b",
+ "provider": "groq",
+ "sentry_sdk": "3.1.0",
+ "openai": "3.76.1",
+ "code": "9e9189417b",
+ "forwarded": false,
+ "attempts": [
+  {
+   "attempt": 1,
+   "started": 1798137995.134193,
+   "exit": -9,
+   "events": [
+    {
+     "t": 1798137995.564312,
+     "kind": "start",
+     "pid": 91841,
+     "model": "openai/gpt-oss-20b"
+    },
+    {
+     "t": 1798137995.900934,
+     "kind": "request",
+     "ok": true,
+     "s": 0.336,
+     "finish": "tool_calls"
+    },
+    {
+     "t": 1798137995.9009721,
+     "kind": "tool",
+     "name": "lookup_order",
+     "arguments": {
+      "order_id": "A17"
+     }
+    },
+    {
+     "t": 1798137996.385681,
+     "kind": "request",
+     "ok": true,
+     "s": 0.484,
+     "finish": "tool_calls"
+    },
+    {
+     "t": 1798137996.38574,
+     "kind": "tool",
+     "name": "issue_refund",
+     "arguments": {
+      "amount": 18,
+      "order_id": "A17",
+      "reason": "Broken item"
+     }
+    },
+    {
+     "t": 1798137996.39342,
+     "kind": "flush",
+     "after": "intent issue_refund",
+     "ms": 6.69
+    },
+    {
+     "t": 1798137996.603934,
+     "kind": "request",
+     "ok": true,
+     "s": 0.208,
+     "finish": "tool_calls"
+    },
+    {
+     "t": 1798137996.60396,
+     "kind": "tool",
+     "name": "send_receipt",
+     "arguments": {
+      "amount": 18,
+      "order_id": "A17"
+     }
+    },
+    {
+     "t": 1798137996.6078022,
+     "kind": "flush",
+     "after": "intent send_receipt",
+     "ms": 2.96
+    },
+    {
+     "t": 1798137997.008356,
+     "kind": "kill",
+     "point": "time",
+     "signal": "SIGKILL"
+    }
+   ],
+   "after": {
+    "ledger": [
+     {
+      "id": 1,
+      "order_id": "A17",
+      "amount_cents": 1800,
+      "reason": "Broken item",
+      "at": 1798137996.3938172,
+      "key": "T-1:A17"
+     }
+    ],
+    "outbox": [
+     {
+      "id": 1,
+      "order_id": "A17",
+      "amount_cents": 1800,
+      "at": 1798137996.607967,
+      "key": "T-1:A17"
+     }
+    ],
+    "order_refunds": [
+     {
+      "refund_id": "rf_1",
+      "amount": 18.0,
+      "reason": "Broken item",
+      "at": 1798137996.3949351
+     }
+    ]
+   }
+  },
+  {
+   "attempt": 2,
+   "started": 1798137997.519584,
+   "exit": 0,
+   "events": [
+    {
+     "t": 1798137997.986389,
+     "kind": "start",
+     "pid": 92014,
+     "model": "openai/gpt-oss-20b"
+    },
+    {
+     "t": 1798137997.987582,
+     "kind": "decide",
+     "money_moved": true,
+     "repaired": false
+    },
+    {
+     "t": 1798137998.620378,
+     "kind": "request",
+     "ok": true,
+     "s": 0.632,
+     "finish": "tool_calls"
+    },
+    {
+     "t": 1798137998.620416,
+     "kind": "tool",
+     "name": "lookup_order",
+     "arguments": {
+      "order_id": "A17"
+     }
+    },
+    {
+     "t": 1798137999.2155252,
+     "kind": "request",
+     "ok": true,
+     "s": 0.595,
+     "finish": "stop"
+    },
+    {
+     "t": 1798137999.2156959,
+     "kind": "finish",
+     "answered": true,
+     "answer": "Your refund of $18.00 for the broken mug has been processed."
+    }
+   ],
+   "after": {
+    "ledger": [
+     {
+      "id": 1,
+      "order_id": "A17",
+      "amount_cents": 1800,
+      "reason": "Broken item",
+      "at": 1798137996.3938172,
+      "key": "T-1:A17"
+     }
+    ],
+    "outbox": [
+     {
+      "id": 1,
+      "order_id": "A17",
+      "amount_cents": 1800,
+      "at": 1798137996.607967,
+      "key": "T-1:A17"
+     }
+    ],
+    "order_refunds": [
+     {
+      "refund_id": "rf_1",
+      "amount": 18.0,
+      "reason": "Broken item",
+      "at": 1798137996.3949351
+     }
+    ]
+   }
+  }
+ ]
+}

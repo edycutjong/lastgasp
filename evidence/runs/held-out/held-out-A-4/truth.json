@@ -1,0 +1,158 @@
+{
+ "run_id": "held-out-A-4",
+ "batch": "held-out",
+ "arm": "A",
+ "kill": "time",
+ "signal": "SIGTERM",
+ "killed_at_s": 0.681,
+ "model": "openai/gpt-oss-20b",
+ "provider": "groq",
+ "sentry_sdk": "3.1.0",
+ "openai": "3.76.1",
+ "code": "9e9189417b",
+ "forwarded": false,
+ "attempts": [
+  {
+   "attempt": 1,
+   "started": 1798137800.712456,
+   "exit": -15,
+   "events": [
+    {
+     "t": 1798137801.1632051,
+     "kind": "start",
+     "pid": 87935,
+     "model": "openai/gpt-oss-20b"
+    },
+    {
+     "t": 1798137801.480602,
+     "kind": "request",
+     "ok": true,
+     "s": 0.317,
+     "finish": "tool_calls"
+    },
+    {
+     "t": 1798137801.480633,
+     "kind": "tool",
+     "name": "lookup_order",
+     "arguments": {
+      "order_id": "A17"
+     }
+    },
+    {
+     "t": 1798137801.844307,
+     "kind": "kill",
+     "point": "time",
+     "signal": "SIGTERM"
+    }
+   ],
+   "after": {
+    "ledger": [],
+    "outbox": [],
+    "order_refunds": []
+   }
+  },
+  {
+   "attempt": 2,
+   "started": 1798137802.348723,
+   "exit": 0,
+   "events": [
+    {
+     "t": 1798137802.784578,
+     "kind": "start",
+     "pid": 87943,
+     "model": "openai/gpt-oss-20b"
+    },
+    {
+     "t": 1798137803.342798,
+     "kind": "request",
+     "ok": true,
+     "s": 0.557,
+     "finish": "tool_calls"
+    },
+    {
+     "t": 1798137803.342827,
+     "kind": "tool",
+     "name": "lookup_order",
+     "arguments": {
+      "order_id": "A17"
+     }
+    },
+    {
+     "t": 1798137803.773115,
+     "kind": "request",
+     "ok": true,
+     "s": 0.43,
+     "finish": "tool_calls"
+    },
+    {
+     "t": 1798137803.773144,
+     "kind": "tool",
+     "name": "issue_refund",
+     "arguments": {
+      "amount": 18,
+      "order_id": "A17",
+      "reason": "Item arrived broken"
+     }
+    },
+    {
+     "t": 1798137804.20785,
+     "kind": "request",
+     "ok": true,
+     "s": 0.433,
+     "finish": "tool_calls"
+    },
+    {
+     "t": 1798137804.207875,
+     "kind": "tool",
+     "name": "send_receipt",
+     "arguments": {
+      "amount": 18,
+      "order_id": "A17"
+     }
+    },
+    {
+     "t": 1798137804.6124,
+     "kind": "request",
+     "ok": true,
+     "s": 0.404,
+     "finish": "stop"
+    },
+    {
+     "t": 1798137804.6125708,
+     "kind": "finish",
+     "answered": true,
+     "answer": "Your refund of $18.00 for the broken mug has been processed and a receipt has been emailed to you."
+    }
+   ],
+   "after": {
+    "ledger": [
+     {
+      "id": 1,
+      "order_id": "A17",
+      "amount_cents": 1800,
+      "reason": "Item arrived broken",
+      "at": 1798137803.7732852,
+      "key": null
+     }
+    ],
+    "outbox": [
+     {
+      "id": 1,
+      "order_id": "A17",
+      "amount_cents": 1800,
+      "at": 1798137804.20801,
+      "key": null
+     }
+    ],
+    "order_refunds": [
+     {
+      "refund_id": "rf_1",
+      "amount": 18.0,
+      "reason": "Item arrived broken",
+      "at": 1798137803.773962
+     }
+    ]
+   }
+  }
+ ]
+}

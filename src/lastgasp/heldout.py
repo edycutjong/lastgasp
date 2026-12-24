@@ -86,11 +86,17 @@ def main() -> int:
             for number, fraction, signal in plan()
             for arm in ARMS
         ]
+    errors = 0
     with Recorder(upstream) as recorder:
         for run_id, changes in jobs:
             while name := next_try(changes["batch"], run_id):
                 truth = one_run(recorder, name, argparse.Namespace(**{**base, **changes}))
-                print(time.strftime("%H:%M:%S"), compare.outcome(truth), "|", summary(truth), flush=True)
+                result = compare.outcome(truth)
+                print(time.strftime("%H:%M:%S"), result, "|", summary(truth), flush=True)
+                errors = errors + 1 if result not in ("ok", "unreached") else 0
+                if errors == 2:
+                    print("two failed runs in a row, probably the daily quota; start again later", flush=True)
+                    return 3
                 time.sleep(PAUSE_S)
     return 0
 

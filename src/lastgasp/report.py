@@ -417,7 +417,7 @@ def section_held_out(batches: dict[str, list[dict]]) -> list[str]:
             )
         header = ["Arm", "Kills landed", "Finished first", "Any span arrived", "Money had moved"]
         parts += [
-            f"Batch `{batch}`:",
+            f"Batch `{batch}`, {heldout.KILLS} moments for each arm:",
             table([*header, "of these, refund in the trace", "of these, refunded twice"], lines),
             table(
                 [
@@ -443,13 +443,18 @@ def section_held_out(batches: dict[str, list[dict]]) -> list[str]:
                 ],
             ),
         ]
+        parts += [f"Short of the plan: {why}" for cell, why in recorded_reasons().items() if cell == batch]
     return parts
 
 
-def shortfalls(rows: list[dict]) -> list[str]:
-    """Cells with fewer landed kills than MINIMUM. A reason can be recorded in evidence/shortfalls.json."""
+def recorded_reasons() -> dict[str, str]:
     path = config.EVIDENCE / "shortfalls.json"
-    reasons = json.loads(path.read_text()) if path.exists() else {}
+    return json.loads(path.read_text()) if path.exists() else {}
+
+
+def shortfalls(rows: list[dict]) -> list[str]:
+    """Cells with fewer landed kills than MINIMUM and no recorded reason."""
+    reasons = recorded_reasons()
     found = []
     for arm in ARMS:
         for kill in KILL_POINTS:
