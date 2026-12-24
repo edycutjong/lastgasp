@@ -6,6 +6,7 @@ Nothing here feeds the published numbers: every run in evidence/ used a real mod
 import argparse
 import json
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
@@ -23,6 +24,7 @@ SCRIPT = [
 class ScriptedModel(BaseHTTPRequestHandler):
     def do_POST(self):
         body = json.loads(self.rfile.read(int(self.headers["content-length"])))
+        time.sleep(self.server.delay_s)
         done = sum(m["role"] == "tool" for m in body["messages"])
         if self.server.fail_at == done:
             # the shape of a provider error that names the account
@@ -58,6 +60,7 @@ def scripted(tmp_path, monkeypatch):
     server = ThreadingHTTPServer(("127.0.0.1", 0), ScriptedModel)
     server.daemon_threads = True
     server.fail_at = None
+    server.delay_s = 0
     server.script = SCRIPT
     threading.Thread(target=server.serve_forever, daemon=True).start()
     monkeypatch.setenv("LASTGASP_TEST_BASE_URL", f"http://127.0.0.1:{server.server_port}/v1")
