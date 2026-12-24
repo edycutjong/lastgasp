@@ -1,6 +1,7 @@
 """Put the trace that arrived next to what really happened. One saved run in, one row out.
 
-python -m lastgasp.compare hand        the rows of a batch as CSV
+python -m lastgasp.compare hand            the rows of a batch as CSV
+python -m lastgasp.compare hand --short    the same runs as a few readable lines each
 """
 
 import csv
@@ -173,11 +174,34 @@ def tokens(prefix: str, chats: list[dict]) -> dict:
     }
 
 
+def short(found: dict) -> str:
+    """One run for a human: what ended inside the process, what got out, and what the ledger says."""
+    lines = [
+        f"{found['run_id']}  ({found['outcome']})",
+        f"  ended before the process died  {found['steps_ended'] or 'none'}",
+        f"  arrived at the recorder        {found['steps_arrived']}",
+    ]
+    if found["kill"]:
+        moved = "yes" if found["money_moved"] else "no"
+        sign = "none" if found["trace_refund"] == "neither" else found["trace_refund"]
+        lines.append(f"  money moved before the kill    {moved}")
+        lines.append(f"  refund in that trace           {sign}")
+    count = found["ledger_rows"]
+    lines.append(
+        f"  ledger at the end              {count} refund{'' if count == 1 else 's'}, ${found['ledger_usd']:.2f}"
+    )
+    return "\n".join(lines)
+
+
 def main() -> None:
-    batch = sys.argv[1] if len(sys.argv) > 1 else "scratch"
+    arguments = [a for a in sys.argv[1:] if a != "--short"]
+    batch = arguments[0] if arguments else "scratch"
     rows = [row(load(folder)) for folder in runs(batch)]
     if not rows:
         sys.exit(f"no runs in {batch}")
+    if "--short" in sys.argv:
+        print("\n\n".join(map(short, rows)))
+        return
     writer = csv.DictWriter(sys.stdout, fieldnames=list(rows[0]), lineterminator="\n")
     writer.writeheader()
     writer.writerows(rows)

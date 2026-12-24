@@ -34,3 +34,23 @@ def test_both_signals_and_all_points_in_every_round():
     cells = grid.shuffled_cells(["A", "B"], "pilot", 1)
     assert len(set(cells)) == len(cells) == 20
     assert cells != grid.shuffled_cells(["A", "B"], "pilot", 2)
+
+
+def test_the_short_view_says_what_got_out_and_what_the_ledger_holds():
+    found = {
+        "run_id": "x-A-K2-SIGKILL-1",
+        "outcome": "ok",
+        "kill": "K2",
+        "steps_ended": "chat > lookup_order > chat",
+        "steps_arrived": "chat > lookup_order",
+        "money_moved": True,
+        "trace_refund": "neither",
+        "ledger_rows": 2,
+        "ledger_usd": 36.0,
+    }
+
+    text = compare.short(found)
+
+    assert "refund in that trace           none" in text
+    assert "2 refunds, $36.00" in text
+    assert "money moved" not in compare.short({**found, "kill": ""})
