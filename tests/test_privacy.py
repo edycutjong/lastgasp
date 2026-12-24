@@ -89,7 +89,8 @@ def test_bare_home_path_is_hidden():
 
 def test_committed_evidence_is_clean():
     secrets = [*PRIVATE, getpass.getuser(), *real_secrets()]
-    for path in (p for p in COMMITTED.rglob("*") if p.is_file()):
+    own_runs = COMMITTED / "runs" / "scratch"  # git ignores it: a reader's runs, made on their machine
+    for path in (p for p in COMMITTED.rglob("*") if p.is_file() and not p.is_relative_to(own_runs)):
         assert scan(path.read_text(), secrets) == [], path
 
 
