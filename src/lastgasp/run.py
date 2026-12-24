@@ -17,7 +17,7 @@ from importlib.metadata import version
 from pathlib import Path
 
 from . import config
-from .agent import KILL_POINTS
+from .agent import ARMS, KILL_POINTS
 from .recorder import Recorder
 from .store import Store
 
@@ -83,11 +83,23 @@ def one_run(recorder: Recorder, run_id: str, options: argparse.Namespace) -> dic
         "provider": config.MODELS[options.model].provider,
         "sentry_sdk": version("sentry-sdk"),
         "openai": version("openai"),
+        "code": code_version(),
         "forwarded": recorder.forwarded() if recorder.upstream else False,
         "attempts": attempts,
     }
     save(folder, truth)
     return truth
+
+
+def code_version() -> str:
+    """The commit that made this run, with a mark if the source had uncommitted changes."""
+
+    def git(*arguments: str) -> str:
+        return subprocess.run(
+            ["git", "-C", str(config.ROOT), *arguments], capture_output=True, text=True, check=True
+        ).stdout.strip()
+
+    return git("rev-parse", "--short=10", "HEAD") + ("+changes" if git("status", "--short", "src") else "")
 
 
 def evidence_folder(batch: str, run_id: str) -> Path:
@@ -131,7 +143,7 @@ def main() -> None:
     parser.add_argument("--clean", type=int, metavar="N", help="N runs without a kill")
     parser.add_argument("--kill", choices=list(KILL_POINTS))
     parser.add_argument("--signal", choices=["SIGKILL", "SIGTERM"], default="SIGKILL")
-    parser.add_argument("--arm", choices=["A", "B"], default="A")
+    parser.add_argument("--arm", choices=list(ARMS), default="A")
     parser.add_argument("--model", choices=list(config.MODELS), default=config.MAIN_MODEL)
     parser.add_argument("--batch", default=SCRATCH, help="folder under evidence/runs/")
     parser.add_argument("--runs", type=int, default=1)

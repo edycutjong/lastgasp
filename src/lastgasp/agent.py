@@ -17,6 +17,10 @@ from . import config, tracing
 from .store import Store
 from .tools import TOOLS, Toolbox
 
+ARMS = {
+    "A": "SDK defaults",
+    "B": "A, and a flush after every step",
+}
 KILL_POINTS = {
     "K1": "after lookup_order returned",
     "K2": "inside issue_refund, after the ledger commit, before the order row is updated",
@@ -129,7 +133,7 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("folder", type=Path)
     parser.add_argument("--run-id", required=True)
-    parser.add_argument("--arm", choices=["A", "B"], default="A")
+    parser.add_argument("--arm", choices=list(ARMS), default="A")
     parser.add_argument("--attempt", type=int, default=1)
     parser.add_argument("--model", choices=list(config.MODELS), default=config.MAIN_MODEL)
     parser.add_argument("--dsn", required=True)
