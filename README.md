@@ -42,9 +42,9 @@ Say what is about to happen, and get that out of the process before doing it. In
 
 ```python
 with sentry_sdk.start_span(name="intent issue_refund", attributes={"sentry.op": "lastgasp.intent"}):
-    pass                            # already ended, so it can be sent
-sentry_sdk.flush(timeout=2.0)       # waits for the send, at most 2 s
-issue_refund(order_id, amount)      # dying in here no longer hides the attempt
+    pass  # already ended, so it can be sent
+sentry_sdk.flush(timeout=2.0)  # waits for the send, at most 2 s
+issue_refund(order_id, amount)  # dying in here no longer hides the attempt
 ```
 
 Around it: an idempotency key for each ticket and order, a SIGTERM handler that lets open spans end, and, after a
