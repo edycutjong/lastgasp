@@ -7,6 +7,7 @@ import csv
 import itertools
 import json
 import sys
+import time
 from pathlib import Path
 
 from . import config
@@ -82,6 +83,7 @@ def row(run: dict) -> dict:
     return {
         "run_id": truth["run_id"],
         "batch": truth["batch"],
+        "started_utc": time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime(first["started"])),
         "arm": truth["arm"],
         "kill": truth["kill"] or "",
         "signal": truth["signal"] or "",

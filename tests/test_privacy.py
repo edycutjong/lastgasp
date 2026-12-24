@@ -38,7 +38,7 @@ def test_scan_finds_what_it_should():
     assert scan(f"x {HOST} y", [HOST]) and scan("/Users/someone/x", []) and scan("a@b.co", [])
 
 
-@pytest.mark.parametrize("arm", ["A", "B"])
+@pytest.mark.parametrize("arm", ["A", "B", "C"])
 def test_captured_run_is_clean(scripted, options, arm):
     with Recorder() as recorder:
         one_run(recorder, "r1", options(arm=arm))

@@ -106,6 +106,14 @@ def section_grid(rows: list[dict]) -> list[str]:
             f"recorder on the same machine, outside the killed process."
         ),
         "Arms: " + " · ".join(f"**{a}** {text}" for a, text in ARMS.items()) + ".",
+        "When and with which code (UTC, commit): "
+        + "; ".join(
+            f"arm {a} {min(r['started_utc'] for r in mine)[:16]} to {max(r['started_utc'] for r in mine)[11:16]}, "
+            f"{', '.join(sorted({f'`{r["code"]}`' for r in mine}))}"
+            for a in ARMS
+            if (mine := [r for r in rows if r["arm"] == a])
+        )
+        + ".",
         "## The money had moved. Does the trace show the refund at all?",
         by_point(rows, AFTER_MONEY, visible),
         "Shown means a finished refund span, an interrupted one, or an intent span. How it was shown:",
