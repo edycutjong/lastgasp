@@ -1,0 +1,208 @@
+{
+ "run_id": "pilot-C-K2-SIGTERM-1",
+ "batch": "pilot",
+ "arm": "C",
+ "kill": "K2",
+ "signal": "SIGTERM",
+ "killed_at_s": null,
+ "model": "nvidia/nemotron-3.5-lightning:free",
+ "provider": "openrouter",
+ "sentry_sdk": "3.1.0",
+ "openai": "3.76.1",
+ "code": "5194098e8f",
+ "forwarded": false,
+ "attempts": [
+  {
+   "attempt": 1,
+   "started": 1798135962.932926,
+   "exit": 143,
+   "events": [
+    {
+     "t": 1798135963.321571,
+     "kind": "start",
+     "pid": 30353,
+     "model": "nvidia/nemotron-3.5-lightning:free"
+    },
+    {
+     "t": 1798135966.376126,
+     "kind": "request",
+     "ok": true,
+     "s": 3.053,
+     "finish": "tool_calls"
+    },
+    {
+     "t": 1798135966.376229,
+     "kind": "tool",
+     "name": "lookup_order",
+     "arguments": {
+      "order_id": "A17"
+     }
+    },
+    {
+     "t": 1798135970.120595,
+     "kind": "request",
+     "ok": true,
+     "s": 3.743,
+     "finish": "tool_calls"
+    },
+    {
+     "t": 1798135970.1206248,
+     "kind": "tool",
+     "name": "issue_refund",
+     "arguments": {
+      "order_id": "A17",
+      "amount": 18,
+      "reason": "arrived broken"
+     }
+    },
+    {
+     "t": 1798135970.1239722,
+     "kind": "flush",
+     "after": "intent issue_refund",
+     "ms": 2.69
+    },
+    {
+     "t": 1798135970.1246212,
+     "kind": "kill",
+     "point": "K2",
+     "signal": "SIGTERM"
+    }
+   ],
+   "after": {
+    "ledger": [
+     {
+      "id": 1,
+      "order_id": "A17",
+      "amount_cents": 1800,
+      "reason": "arrived broken",
+      "at": 1798135970.124085,
+      "key": "T-1:A17"
+     }
+    ],
+    "outbox": [],
+    "order_refunds": []
+   }
+  },
+  {
+   "attempt": 2,
+   "started": 1798135970.793013,
+   "exit": 0,
+   "events": [
+    {
+     "t": 1798135971.217788,
+     "kind": "start",
+     "pid": 30493,
+     "model": "nvidia/nemotron-3.5-lightning:free"
+    },
+    {
+     "t": 1798135971.219724,
+     "kind": "decide",
+     "money_moved": true,
+     "repaired": true
+    },
+    {
+     "t": 1798135990.657652,
+     "kind": "request",
+     "ok": true,
+     "s": 19.438,
+     "finish": "tool_calls"
+    },
+    {
+     "t": 1798135990.657686,
+     "kind": "tool",
+     "name": "lookup_order",
+     "arguments": {
+      "order_id": "A17"
+     }
+    },
+    {
+     "t": 1798136001.628921,
+     "kind": "request",
+     "ok": true,
+     "s": 10.971,
+     "finish": "tool_calls"
+    },
+    {
+     "t": 1798136001.6289558,
+     "kind": "tool",
+     "name": "issue_refund",
+     "arguments": {
+      "order_id": "A17",
+      "amount": 18,
+      "reason": "one mug arrived broken"
+     }
+    },
+    {
+     "t": 1798136001.632851,
+     "kind": "flush",
+     "after": "intent issue_refund",
+     "ms": 2.96
+    },
+    {
+     "t": 1798136003.653974,
+     "kind": "request",
+     "ok": true,
+     "s": 2.021,
+     "finish": "tool_calls"
+    },
+    {
+     "t": 1798136003.654101,
+     "kind": "tool",
+     "name": "send_receipt",
+     "arguments": {
+      "order_id": "A17",
+      "amount": 18
+     }
+    },
+    {
+     "t": 1798136003.666063,
+     "kind": "flush",
+     "after": "intent send_receipt",
+     "ms": 8.95
+    },
+    {
+     "t": 1798136005.908721,
+     "kind": "request",
+     "ok": true,
+     "s": 2.24,
+     "finish": "stop"
+    },
+    {
+     "t": 1798136005.9097888,
+     "kind": "finish",
+     "answered": true,
+     "answer": "I've processed a $18 refund for the broken mug and sent you a receipt."
+    }
+   ],
+   "after": {
+    "ledger": [
+     {
+      "id": 1,
+      "order_id": "A17",
+      "amount_cents": 1800,
+      "reason": "arrived broken",
+      "at": 1798135970.124085,
+      "key": "T-1:A17"
+     }
+    ],
+    "outbox": [
+     {
+      "id": 1,
+      "order_id": "A17",
+      "amount_cents": 1800,
+      "at": 1798136003.666476,
+      "key": "T-1:A17"
+     }
+    ],
+    "order_refunds": [
+     {
+      "refund_id": "rf_1",
+      "amount": 18.0,
+      "reason": "arrived broken",
+      "at": 1798135970.124085
+     }
+    ]
+   }
+  }
+ ]
+}

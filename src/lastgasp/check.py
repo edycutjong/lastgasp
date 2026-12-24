@@ -105,6 +105,9 @@ def report(batch: str, check) -> tuple[list[dict], int]:
         if result == "unreached":
             print("miss", folder.name, "never got to the kill point")
             continue
+        if result == "provider error" and run["truth"]["kill"]:
+            print("lost", folder.name, "the model provider failed; the grid ran another one")
+            continue
         problems = check(run) if result == "ok" else [result]
         failures += bool(problems)
         print("FAIL" if problems else "ok  ", folder.name, "; ".join(problems))
@@ -192,7 +195,8 @@ def main() -> int:
         print(f"{len(good)} clean runs good, {failures} failed")
         return int(failures > 0 or len(good) < (5 if batch == "clean" else 1))
     good, failures = report(sys.argv[2] if len(sys.argv) > 2 else "hand", check_killed)
-    missing = sorted(set(KILL_POINTS) - {run["truth"]["kill"] for run in good})
+    points = PROBES if sys.argv[2:] == ["probes"] else KILL_POINTS
+    missing = sorted(set(points) - {run["truth"]["kill"] for run in good})
     print(f"{len(good)} killed runs good, {failures} failed, points without a run: {missing or 'none'}")
     return int(failures > 0 or bool(missing))
 

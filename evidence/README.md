@@ -10,11 +10,18 @@ One folder per run, `runs/<batch>/<run id>/`:
 
 | Batch | Runs | What it is |
 |---|---|---|
-| `clean` | 5 | nobody kills the worker, main model |
-| `clean-held-out` | 3 | the same on the second model |
+| `clean` | 8 | nobody kills the worker, main model: 5 of arm A, 3 of arm C |
+| `clean-held-out` | 6 | the same on the second model: 3 of each arm; their median lengths time the held-out kills |
+| `pilot` | see `RESULTS.md` | the kill grid: every arm, kill point and signal; arms A and B first, arm C after the fix was frozen |
+| `probes` | 9 | arm C at three moments the fix does not cover (P1, P2, P3) |
+| `held-out` | 12 | second model, killed from outside at pre-drawn moments, arms A and C |
 | `hand` | 7 | one SIGKILL at each of K1 to K5, one SIGTERM at K2, and one K4 run that never got to its kill point; a first look, not part of any published count |
 
-`uv run python -m lastgasp.check spans` and `uv run python -m lastgasp.check kills` read these files again;
+`uv run python -m lastgasp.report` rebuilds `RESULTS.md`, `runs.csv`, `probes.csv` and `heldout.csv` from these folders.
+`price.csv` holds the timings of `python -m lastgasp.price`. `OBSERVATIONS.md` is written by hand: what stood out when
+reading the traces, with run ids.
+
+`uv run python -m lastgasp.check` with `spans`, `kills`, `kills pilot`, `fix` or `frozen` reads these files again;
 `uv run python -m lastgasp.compare <batch>` prints one row per run.
 
 `hand-A-K4-SIGKILL-1` never reached its kill point: the model finished without sending a receipt. The harness of that

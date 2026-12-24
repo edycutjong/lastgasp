@@ -1,0 +1,208 @@
+{
+ "run_id": "pilot-C-K2-SIGTERM-3",
+ "batch": "pilot",
+ "arm": "C",
+ "kill": "K2",
+ "signal": "SIGTERM",
+ "killed_at_s": null,
+ "model": "nvidia/nemotron-3.5-lightning:free",
+ "provider": "openrouter",
+ "sentry_sdk": "3.1.0",
+ "openai": "3.76.1",
+ "code": "5194098e8f",
+ "forwarded": false,
+ "attempts": [
+  {
+   "attempt": 1,
+   "started": 1798136583.2867641,
+   "exit": 143,
+   "events": [
+    {
+     "t": 1798136583.682423,
+     "kind": "start",
+     "pid": 45410,
+     "model": "nvidia/nemotron-3.5-lightning:free"
+    },
+    {
+     "t": 1798136589.488126,
+     "kind": "request",
+     "ok": true,
+     "s": 5.804,
+     "finish": "tool_calls"
+    },
+    {
+     "t": 1798136589.4881558,
+     "kind": "tool",
+     "name": "lookup_order",
+     "arguments": {
+      "order_id": "A17"
+     }
+    },
+    {
+     "t": 1798136592.063936,
+     "kind": "request",
+     "ok": true,
+     "s": 2.575,
+     "finish": "tool_calls"
+    },
+    {
+     "t": 1798136592.0640051,
+     "kind": "tool",
+     "name": "issue_refund",
+     "arguments": {
+      "order_id": "A17",
+      "amount": 18,
+      "reason": "arrived broken"
+     }
+    },
+    {
+     "t": 1798136592.070295,
+     "kind": "flush",
+     "after": "intent issue_refund",
+     "ms": 4.48
+    },
+    {
+     "t": 1798136592.072201,
+     "kind": "kill",
+     "point": "K2",
+     "signal": "SIGTERM"
+    }
+   ],
+   "after": {
+    "ledger": [
+     {
+      "id": 1,
+      "order_id": "A17",
+      "amount_cents": 1800,
+      "reason": "arrived broken",
+      "at": 1798136592.070783,
+      "key": "T-1:A17"
+     }
+    ],
+    "outbox": [],
+    "order_refunds": []
+   }
+  },
+  {
+   "attempt": 2,
+   "started": 1798136592.787182,
+   "exit": 0,
+   "events": [
+    {
+     "t": 1798136593.323513,
+     "kind": "start",
+     "pid": 45934,
+     "model": "nvidia/nemotron-3.5-lightning:free"
+    },
+    {
+     "t": 1798136593.331538,
+     "kind": "decide",
+     "money_moved": true,
+     "repaired": true
+    },
+    {
+     "t": 1798136597.309819,
+     "kind": "request",
+     "ok": true,
+     "s": 3.978,
+     "finish": "tool_calls"
+    },
+    {
+     "t": 1798136597.3098528,
+     "kind": "tool",
+     "name": "lookup_order",
+     "arguments": {
+      "order_id": "A17"
+     }
+    },
+    {
+     "t": 1798136613.334474,
+     "kind": "request",
+     "ok": true,
+     "s": 16.024,
+     "finish": "tool_calls"
+    },
+    {
+     "t": 1798136613.334503,
+     "kind": "tool",
+     "name": "issue_refund",
+     "arguments": {
+      "order_id": "A17",
+      "amount": 18,
+      "reason": "arrived broken"
+     }
+    },
+    {
+     "t": 1798136613.3393788,
+     "kind": "flush",
+     "after": "intent issue_refund",
+     "ms": 3.93
+    },
+    {
+     "t": 1798136615.334701,
+     "kind": "request",
+     "ok": true,
+     "s": 1.995,
+     "finish": "tool_calls"
+    },
+    {
+     "t": 1798136615.334732,
+     "kind": "tool",
+     "name": "send_receipt",
+     "arguments": {
+      "order_id": "A17",
+      "amount": 18
+     }
+    },
+    {
+     "t": 1798136615.338471,
+     "kind": "flush",
+     "after": "intent send_receipt",
+     "ms": 2.87
+    },
+    {
+     "t": 1798136619.020848,
+     "kind": "request",
+     "ok": true,
+     "s": 3.682,
+     "finish": "stop"
+    },
+    {
+     "t": 1798136619.02106,
+     "kind": "finish",
+     "answered": true,
+     "answer": "I've processed a $18 refund for the broken mug and sent you a receipt."
+    }
+   ],
+   "after": {
+    "ledger": [
+     {
+      "id": 1,
+      "order_id": "A17",
+      "amount_cents": 1800,
+      "reason": "arrived broken",
+      "at": 1798136592.070783,
+      "key": "T-1:A17"
+     }
+    ],
+    "outbox": [
+     {
+      "id": 1,
+      "order_id": "A17",
+      "amount_cents": 1800,
+      "at": 1798136615.338618,
+      "key": "T-1:A17"
+     }
+    ],
+    "order_refunds": [
+     {
+      "refund_id": "rf_1",
+      "amount": 18.0,
+      "reason": "arrived broken",
+      "at": 1798136592.070783
+     }
+    ]
+   }
+  }
+ ]
+}

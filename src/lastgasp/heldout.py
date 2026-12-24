@@ -4,7 +4,8 @@ python -m lastgasp.heldout --clean             arm C: three clean runs (arm A's 
 python -m lastgasp.heldout --batch held-out    the kills; the same six moments and signals for both arms
 
 Run it only after the tag `fix-frozen`. The moments are fractions of each arm's own median run length, drawn once
-from a fixed seed. A run that ends before its moment comes is kept and counted, not repeated.
+from a fixed seed. A run that ends before its moment comes is kept and counted, not repeated. A run that the model
+provider failed is kept and marked, and the same moment is tried again under a new name.
 """
 
 import argparse
@@ -20,7 +21,8 @@ from .run import FROM_OUTSIDE, evidence_folder, one_run, summary
 SEED = "lastgasp-held-out"
 KILLS = 6
 CLEAN = "clean-held-out"
-PAUSE_S = 20  # Groq allows 8,000 tokens a minute
+PAUSE_S = 60  # Groq allows 10 requests and 8,000 tokens a minute; one run makes about 6 requests
+RETRIES = 3
 ARMS = ("A", "C")
 
 
@@ -42,6 +44,17 @@ def median_length(arm: str) -> float:
     if len(lengths) < 3:
         sys.exit(f"arm {arm} has {len(lengths)} clean runs in {CLEAN}, 3 needed")
     return statistics.median(lengths)
+
+
+def next_try(batch: str, run_id: str) -> str | None:
+    """The name to run under, or None if this moment already has a result."""
+    for name in (run_id, *(f"{run_id}-retry-{n}" for n in range(1, RETRIES + 1))):
+        folder = evidence_folder(batch, name)
+        if not folder.exists():
+            return name
+        if compare.outcome(compare.load(folder)["truth"]) in ("ok", "unreached"):
+            return None
+    return None
 
 
 def main() -> int:
@@ -75,14 +88,10 @@ def main() -> int:
         ]
     with Recorder(upstream) as recorder:
         for run_id, changes in jobs:
-            if evidence_folder(changes["batch"], run_id).exists():
-                continue
-            truth = one_run(recorder, run_id, argparse.Namespace(**{**base, **changes}))
-            result = compare.outcome(truth)
-            print(time.strftime("%H:%M:%S"), result, "|", summary(truth), flush=True)
-            if result not in ("ok", "unreached"):
-                return 3
-            time.sleep(PAUSE_S)
+            while name := next_try(changes["batch"], run_id):
+                truth = one_run(recorder, name, argparse.Namespace(**{**base, **changes}))
+                print(time.strftime("%H:%M:%S"), compare.outcome(truth), "|", summary(truth), flush=True)
+                time.sleep(PAUSE_S)
     return 0
 
 

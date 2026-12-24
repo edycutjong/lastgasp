@@ -78,6 +78,7 @@ def row(run: dict) -> dict:
     kill = next((e for e in first["events"] if e["kind"] == "kill"), None)
     ended, arrived = of_attempt(run["ended"], 1), of_attempt(run["arrived"], 1)
     chats = [s for s in run["ended"] if step(s) == "chat"]
+    asked = [s["end_timestamp"] for s in ended if step(s) == "chat"]
     last = truth["attempts"][-1]["after"]
     begin = next((e["t"] for e in first["events"] if e["kind"] == "start"), None)
     return {
@@ -96,6 +97,7 @@ def row(run: dict) -> dict:
         "step_hit": step_hit(truth) if kill and truth.get("killed_at_s") else "",
         "s_start_to_kill": round(kill["t"] - begin, 2) if kill else "",
         "s_first_span_to_kill": round(kill["t"] - ended[0]["end_timestamp"], 2) if kill and ended else "",
+        "ms_last_chat_to_kill": round((kill["t"] - asked[-1]) * 1000, 1) if kill and asked else "",
         "chat_s": " ".join(f"{e['s']:.1f}" for e in first["events"] if e["kind"] == "request"),
         "spans_ended": len(ended),
         "spans_arrived": len({s["span_id"] for s in arrived}),
@@ -121,6 +123,14 @@ def row(run: dict) -> dict:
         ),
         "dead_root_arrived": "invoke_agent" in steps(arrived),
         "restart_links_to": link_target(run),
+        "decide_money_moved": next(
+            (
+                s["attributes"]["lastgasp.money_moved"]
+                for s in run["arrived"]
+                if step(s) == "decide did_money_move"
+            ),
+            "",
+        ),
         "order_repaired": any(e["kind"] == "decide" and e["repaired"] for e in log),
         "last_answer": next((e["answer"] for e in reversed(log) if e["kind"] == "finish"), "") or "",
         "agent_spans": sum(1 for s in run["ended"] if step(s)),

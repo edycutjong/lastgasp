@@ -102,6 +102,12 @@ def section_grid(rows: list[dict]) -> list[str]:
             f"{'; '.join(f'`{k}` in {n} runs' for k, n in lists.most_common())}."
         ),
         (
+            "Why: a span is sent only after it ends, in batches about every 5 seconds. In these runs the model call that "
+            "asked for the refund had ended "
+            f"{spread([r['ms_last_chat_to_kill'] for r in landed(rows, arm='A', kill='K2')], ' ms')} before the kill, "
+            "at K2 in arm A, both signals. The decision and the refund share the batch that was never sent."
+        ),
+        (
             f"Batch `{first['batch']}`: {len(good)} killed runs, each followed by a restart on the same ticket. Model "
             f"`{first['model']}`, sentry-sdk {first['sentry_sdk']}, Python on one Mac. Arrived means: received by a "
             f"recorder on the same machine, outside the killed process."
@@ -124,7 +130,14 @@ def section_grid(rows: list[dict]) -> list[str]:
                     *(f"**{share(after[a], visible)}**" for a in ARMS),
                 ],
                 [
-                    "The same, killed inside the refund (K2)",
+                    'of these, only as an intent: "about to refund"',
+                    *(
+                        f"{sum(r['trace_refund'] == 'intent only' for r in after[a])} of {sum(map(visible, after[a]))}"
+                        for a in ARMS
+                    ),
+                ],
+                [
+                    "Killed inside the refund (K2), the trace shows it",
                     *(share(landed(after[a], kill="K2"), visible) for a in ARMS),
                 ],
                 [
@@ -132,7 +145,7 @@ def section_grid(rows: list[dict]) -> list[str]:
                     *(f"**{share(after[a], twice)}**" for a in ARMS),
                 ],
                 [
-                    "Two receipts for one refund ticket, killed at K4 or K5",
+                    "Two receipts for one ticket, killed at K4 or K5",
                     *(share(landed(after[a], kill=AFTER_RECEIPT), lambda r: r["receipts"] > 1) for a in ARMS),
                 ],
             ],
@@ -291,6 +304,7 @@ def section_probes(rows: list[dict]) -> list[str]:
                 len(cell),
                 share(cell, lambda r: r["money_moved"]),
                 counted(r["trace_refund"] for r in cell),
+                share(cell, lambda r: r["decide_money_moved"] is True),
                 share(cell, twice),
             ]
         )
@@ -302,7 +316,7 @@ def section_probes(rows: list[dict]) -> list[str]:
         "- P2: a kill during the flush leaves no trace at all. The money had not moved yet.",
         (
             "- P3: if Sentry does not answer, the flush gives up after its timeout and the refund goes ahead. A "
-            "kill after that is as invisible as before the fix. The other choice is to stop refunding when "
+            "kill after that is as invisible as before the fix; only the restart finds the money. The other choice is to stop refunding when "
             "tracing is down."
         ),
         (
@@ -313,7 +327,17 @@ def section_probes(rows: list[dict]) -> list[str]:
     ]
     return [
         "## What the fix does not catch",
-        table(["Arm C, SIGKILL", "Runs", "Money moved", "Refund in the trace", "Refunded twice"], lines),
+        table(
+            [
+                "Arm C, SIGKILL",
+                "Runs",
+                "Money moved",
+                "Refund in the trace",
+                "The restart's `decide` span says it moved",
+                "Refunded twice",
+            ],
+            lines,
+        ),
         "\n".join(limits),
     ]
 
@@ -323,9 +347,9 @@ def section_price(rows: list[dict], clean: list[dict]) -> list[str]:
     timed = list(csv.DictReader(path.open())) if path.exists() else []
     in_runs = [float(x) for r in landed(rows, arm="C") for x in r["intent_flush_ms"].split()]
 
-    def restart(arm: str, column: str) -> str:
+    def restart(arm: str, column: str, digits: int) -> str:
         cells = landed(rows, arm=arm, kill=AFTER_MONEY)
-        return f"{statistics.mean(r[column] for r in cells):.0f}" if cells else "no runs"
+        return f"{statistics.mean(r[column] for r in cells):.{digits}f}" if cells else "no runs"
 
     def spans(arm: str) -> str:
         return (
@@ -354,11 +378,11 @@ def section_price(rows: list[dict], clean: list[dict]) -> list[str]:
         table(
             ["", *(f"Arm {a}" for a in ARMS)],
             [
-                [label, *(restart(a, column) for a in ARMS)]
-                for label, column in (
-                    ("model calls", "restart_requests"),
-                    ("tokens in", "restart_tokens_in"),
-                    ("tokens out", "restart_tokens_out"),
+                [label, *(restart(a, column, digits) for a in ARMS)]
+                for label, column, digits in (
+                    ("model calls", "restart_requests", 1),
+                    ("tokens in", "restart_tokens_in", 0),
+                    ("tokens out", "restart_tokens_out", 0),
                 )
             ],
         ),
@@ -410,7 +434,7 @@ def section_held_out(batches: dict[str, list[dict]]) -> list[str]:
                         r["run_id"].removeprefix(f"{batch}-"),
                         r["signal"],
                         r["killed_at_s"],
-                        r["step_hit"] or r["outcome"],
+                        r["step_hit"] + ("" if r["outcome"] == "ok" else f" ({r['outcome']}, not counted)"),
                         "yes" if r["money_moved"] else "no",
                         f"`{r['steps_arrived']}`",
                         r["ledger_rows"],

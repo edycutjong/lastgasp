@@ -37,3 +37,14 @@ def test_the_plan_is_fixed_and_uses_both_signals():
     assert heldout.plan() == heldout.plan()
     assert [signal for _, _, signal in heldout.plan()].count("SIGTERM") == 3
     assert all(0 < fraction < 1 for _, fraction, _ in heldout.plan())
+
+
+def test_a_moment_the_provider_failed_is_tried_again_under_a_new_name(scripted, options):
+    assert heldout.next_try("test", "h1") == "h1"
+    scripted.fail_at = 0
+    with Recorder() as recorder:
+        one_run(recorder, "h1", options(kill=FROM_OUTSIDE, at_s=30))
+        assert heldout.next_try("test", "h1") == "h1-retry-1"
+        scripted.fail_at = None
+        one_run(recorder, "h1-retry-1", options(kill=FROM_OUTSIDE, at_s=30))
+    assert heldout.next_try("test", "h1") is None
