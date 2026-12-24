@@ -1,7 +1,7 @@
 import pytest
 
 from lastgasp import compare, config
-from lastgasp.check import check_clean, check_killed
+from lastgasp.check import check_clean, check_killed, report
 from lastgasp.recorder import Recorder
 from lastgasp.run import one_run
 
@@ -46,7 +46,7 @@ def test_provider_error_is_flagged_and_not_delivered_again(scripted, options):
         truth = one_run(recorder, "r1", options(kill="K2"))
     assert len(truth["attempts"]) == 1
     row = compare.row(saved("r1"))
-    assert row["api_error"] and not row["kill_reached"]
+    assert row["outcome"] == "provider error" and not row["kill_reached"]
 
 
 def test_kill_point_the_model_never_reaches(scripted, options):
@@ -54,7 +54,7 @@ def test_kill_point_the_model_never_reaches(scripted, options):
     with Recorder() as recorder:
         truth = one_run(recorder, "r1", options(kill="K4"))
     assert [a["exit"] for a in truth["attempts"]] == [0]
-    assert not compare.row(saved("r1"))["kill_reached"]
+    assert compare.row(saved("r1"))["outcome"] == "unreached"
 
 
 def test_check_fails_when_the_recorder_was_deaf(scripted, options):
@@ -70,3 +70,15 @@ def test_a_kept_run_is_never_overwritten(scripted, options):
         one_run(recorder, "r1", options())
         with pytest.raises(SystemExit):
             one_run(recorder, "r1", options())
+
+
+def test_a_run_that_breaks_is_not_called_a_miss(scripted, options, monkeypatch, capsys):
+    monkeypatch.delenv(config.MODELS[config.MAIN_MODEL].key_env)
+    monkeypatch.setenv("HOME", str(config.DATA))  # no key file either: the worker dies before it starts
+    with Recorder() as recorder:
+        one_run(recorder, "r1", options(kill="K2"))
+    assert report("test", check_killed) == ([], 1)
+    assert "crashed, exit codes [1]" in capsys.readouterr().out
+    truth = saved("r1")["truth"]
+    truth["attempts"][0]["exit"] = "timeout"
+    assert compare.outcome(truth) == "timeout"

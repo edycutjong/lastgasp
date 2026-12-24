@@ -62,6 +62,10 @@ def test_forwarding_swaps_only_the_key(scripted, options, tmp_path):
         sentry.output = tmp_path / "sentry.jsonl"
         with Recorder(sentry.dsn.replace("lastgasp@", f"{real_key}@")) as recorder:
             truth = one_run(recorder, "r1", options())
+        request = recorder._for_sentry(
+            b"{}\n", {"X-Sentry-Auth": "Sentry sentry_key=lastgasp, sentry_version=7"}
+        )
+    assert request.get_header("X-sentry-auth") == f"Sentry sentry_key={real_key}, sentry_version=7"
     assert truth["forwarded"] and all(f["status"] == 200 for f in truth["forwarded"])
 
     saved = [json.loads(line)["envelope"] for line in envelopes("r1").splitlines()]

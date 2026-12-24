@@ -85,25 +85,15 @@ def check_killed(run: dict) -> list[str]:
     return problems + undelivered(run, 2)
 
 
-def reached(run: dict) -> bool:
-    return any(e["kind"] == "kill" for e in run["truth"]["attempts"][0]["events"])
-
-
 def report(batch: str, check) -> tuple[list[dict], int]:
     seen, failures = [], 0
     for folder in compare.runs(batch):
         run = compare.load(folder)
-        if run["truth"]["kill"] and not reached(run):
-            row = compare.row(run)
-            broken = "timeout" if row["timeout"] else "provider error" if row["api_error"] else None
-            failures += bool(broken)
-            print(
-                *("FAIL", folder.name, broken)
-                if broken
-                else ("miss", folder.name, "never got to the kill point")
-            )
+        result = compare.outcome(run["truth"])
+        if result == "unreached":
+            print("miss", folder.name, "never got to the kill point")
             continue
-        problems = check(run)
+        problems = check(run) if result == "ok" else [result]
         failures += bool(problems)
         print("FAIL" if problems else "ok  ", folder.name, "; ".join(problems))
         if not problems:

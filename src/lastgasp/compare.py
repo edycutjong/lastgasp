@@ -55,6 +55,20 @@ def evidence_of(spans: list[dict], tool: str) -> str:
     return "intent only" if f"intent {tool}" in steps(spans) else "neither"
 
 
+def outcome(truth: dict) -> str:
+    """`ok`, `unreached` (finished without passing the kill point), or what went wrong with the run itself."""
+    exits = [a["exit"] for a in truth["attempts"]]
+    events = [e for a in truth["attempts"] for e in a["events"]]
+    if "timeout" in exits:
+        return "timeout"
+    if any(e["kind"] == "request" and not e["ok"] for e in events):
+        return "provider error"
+    killed = any(e["kind"] == "kill" for e in truth["attempts"][0]["events"])
+    if any(code != 0 for code in (exits[1:] if killed else exits)):
+        return f"crashed, exit codes {exits}"
+    return "unreached" if truth["kill"] and not killed else "ok"
+
+
 def row(run: dict) -> dict:
     truth, first = run["truth"], run["truth"]["attempts"][0]
     log = [e for a in truth["attempts"] for e in a["events"]]
@@ -63,7 +77,7 @@ def row(run: dict) -> dict:
     ended, arrived = of_attempt(run["ended"], 1), of_attempt(run["arrived"], 1)
     chats = [s for s in run["ended"] if step(s) == "chat"]
     last = truth["attempts"][-1]["after"]
-    begin = next(e["t"] for e in first["events"] if e["kind"] == "start")
+    begin = next((e["t"] for e in first["events"] if e["kind"] == "start"), None)
     return {
         "run_id": truth["run_id"],
         "arm": truth["arm"],
@@ -72,8 +86,7 @@ def row(run: dict) -> dict:
         "exit": first["exit"],
         "model": truth["model"],
         "sentry_sdk": truth["sentry_sdk"],
-        "timeout": any(a["exit"] == "timeout" for a in truth["attempts"]),
-        "api_error": any(not e["ok"] for e in requests),
+        "outcome": outcome(truth),
         "kill_reached": kill is not None,
         "s_start_to_kill": round(kill["t"] - begin, 2) if kill else "",
         "s_first_span_to_kill": round(kill["t"] - ended[0]["end_timestamp"], 2) if kill and ended else "",
@@ -97,7 +110,10 @@ def row(run: dict) -> dict:
 
 
 def main() -> None:
-    rows = [row(load(folder)) for folder in runs(sys.argv[1])]
+    batch = sys.argv[1] if len(sys.argv) > 1 else "scratch"
+    rows = [row(load(folder)) for folder in runs(batch)]
+    if not rows:
+        sys.exit(f"no runs in {batch}")
     writer = csv.DictWriter(sys.stdout, fieldnames=list(rows[0]), lineterminator="\n")
     writer.writeheader()
     writer.writerows(rows)

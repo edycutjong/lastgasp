@@ -20,11 +20,12 @@ kills and the database writes are real. The kill is injected by the harness.
 
 Arm A is the SDK with its default delivery: no extra flush, no idempotency key. Around it:
 
-- Spans go to a recorder on this machine, not to Sentry. An upload takes about a millisecond here, so fewer spans
+- Spans go to a recorder on this machine, not to Sentry. An upload takes milliseconds here, so fewer spans
   are caught in the middle of an upload when the process dies than over a real network. None of the runs saved so
   far was sent to Sentry.
 - `before_send_span` removes local paths and writes each ended span to a file. `server_name` is fixed, because the
   default is this machine's hostname. Stack frame variables and source lines are off.
+- The `openai` client's own retries are off, so one request is one `chat` span.
 - After a process ends, the harness waits half a second for bytes already on the wire.
 - On macOS the `openai` client runs `uname` and `file` on its first request. The SDK records that as eight spans,
   and they start its five-second batch timer. That is default behaviour, so it stays.
