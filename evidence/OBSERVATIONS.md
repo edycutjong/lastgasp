@@ -1,6 +1,7 @@
 # What stood out when reading the traces
 
-Written by hand from the `pilot` runs. The run ids are folders in `runs/pilot/`. The counts are in `RESULTS.md`.
+Written by hand from the `pilot` runs. The run ids are folders in `runs/pilot/`. The counts are in `RESULTS.md`; a few
+here are sums of its rows.
 
 **1. The decision to refund never left the process.** At K2 in arm A, `chat > lookup_order` arrives in 9 of 10
 runs and then the trace stops; in the tenth no agent step arrives. The `chat` span that asked for the refund had ended, about a millisecond before the kill, and was waiting for the
@@ -30,7 +31,7 @@ emailed you the receipt." The ledger has two rows. Reading the answers would not
 **6. Being careful can cost a receipt.** In `pilot-A-K3-SIGTERM-3` the restarted model saw the refund, did not pay again, said
 so, and stopped. Nobody ever sent the receipt. The fix does not repair this: `pilot-C-K3-SIGKILL-1` ends the same way.
 
-**7. A receipt can go missing with no kill at all.** `pilot-B-K5-SIGTERM-1` refunded, told the customer, and finished without
+**7. A receipt can go missing in a process that nobody kills.** `pilot-B-K5-SIGTERM-1` refunded, told the customer, and finished without
 calling `send_receipt`. In `pilot-A-K1-SIGKILL-3` the restart, after a kill that came before any money moved,
 promised "a receipt will be emailed shortly" and sent none.
 

@@ -47,7 +47,7 @@ A span is sent only after it ends, in batches about every 5 seconds. At K2 the r
 
 ## Held-out test
 
-A second model, `openai/gpt-oss-20b`, killed from outside at random moments that were drawn before the runs, after the fix was frozen (tag `fix-frozen`). The same moments and signals for both arms, as fractions of each arm's median run.
+The same agent on a second model, `openai/gpt-oss-20b`, its process killed from outside at random moments that were drawn before the runs, after the fix was frozen (tag `fix-frozen`). The same moments and signals for both arms, as fractions of each arm's median run.
 
 Batch `held-out`, 6 moments for each arm:
 
@@ -184,6 +184,8 @@ The restarted model asked for the refund again. At K2 the order row does not sho
 | K4 | 0 of 6 | 2 of 6 | 2 of 6 |
 | K5 | 3 of 6 | 3 of 6 | 2 of 6 |
 | **All** | **17 of 32** | **19 of 32** | **13 of 32** |
+
+With the first refund on the order row, K3 to K5 together: arm A 7 of 22; arm B 9 of 22; arm C 8 of 22.
 
 Two receipts for one ticket:
 

@@ -135,7 +135,6 @@ def section_top(rows: list[dict]) -> list[str]:
         sentence = sentence.replace("The Sentry trace", "The trace that left the process").replace(
             "reached Sentry", "left the process"
         )
-    [r["ms_last_chat_to_kill"] for r in inside["A"]]
     ended_ms = [r["ms_last_chat_to_kill"] for r in inside["A"]]
     soft = {a: landed(after[a], signal="SIGTERM") for a in ARMS}
     hard = {a: landed(after[a], signal="SIGKILL") for a in ARMS}
@@ -251,6 +250,12 @@ def section_details(rows: list[dict]) -> list[str]:
             "refund at K2 too."
         ),
         by_point(rows, AFTER_MONEY, lambda r: r["restart_refund_calls"]),
+        "With the first refund on the order row, K3 to K5 together: "
+        + "; ".join(
+            f"arm {a} {share(landed(rows, arm=a, kill=('K3', 'K4', 'K5')), lambda r: r['restart_refund_calls'])}"
+            for a in ARMS
+        )
+        + ".",
         "Two receipts for one ticket:",
         by_point(rows, AFTER_RECEIPT, lambda r: r["receipts"] > 1),
         "Agent steps that arrived, with the number of runs:",
@@ -478,7 +483,7 @@ def section_held_out(batches: dict[str, list[dict]]) -> list[str]:
     parts = [
         "## Held-out test",
         (
-            f"A second model, `{config.MODELS[config.HELD_OUT_MODEL].model}`, killed from outside at random moments that "
+            f"The same agent on a second model, `{config.MODELS[config.HELD_OUT_MODEL].model}`, its process killed from outside at random moments that "
             "were drawn before the runs, after the fix was frozen (tag `fix-frozen`). The same moments and signals for "
             "both arms, as fractions of each arm's median run."
         ),
