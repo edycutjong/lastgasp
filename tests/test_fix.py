@@ -108,4 +108,6 @@ def test_probe_connection_refused_loses_the_intent_and_the_refund_goes_ahead(scr
     assert check_killed(run) == []
     assert (row["money_moved"], row["trace_refund"], row["ledger_rows"]) == (True, "neither", 1)
     assert row["decide_money_moved"] is True
-    assert float(row["intent_flush_ms"].split()[0]) < 1000  # it fails fast: the agent cannot tell from the time
+    assert (
+        float(row["intent_flush_ms"].split()[0]) < 1000
+    )  # it fails fast: the agent cannot tell from the time

@@ -1,38 +1,41 @@
 # What stood out when reading the traces
 
-Written by hand from the `pilot` runs. Every item names a run you can open in `runs/pilot/`. The counts are in `RESULTS.md`.
+Written by hand from the `pilot` runs. The run ids are folders in `runs/pilot/`. The counts are in `RESULTS.md`.
 
-**1. The decision to refund never left the process.** At K2 in arm A, `chat > lookup_order` arrives and then the trace
-stops. The `chat` span that asked for the refund had ended, about a millisecond before the kill, and was waiting for the
-next batch. Waiting longer does not help: in `pilot-A-K2-SIGTERM-2` the process lived 30 seconds, and the trace is the same
+**1. The decision to refund never left the process.** At K2 in arm A, `chat > lookup_order` arrives in 9 of 10
+runs and then the trace stops; in the tenth no agent step arrives. The `chat` span that asked for the refund had ended, about a millisecond before the kill, and was waiting for the
+next batch. A longer run does not help by itself: in `pilot-A-K2-SIGTERM-2` the process lived 30 seconds, and the trace is the same
 two steps, because the long part was the model call that led to the refund.
 
 **2. Nothing in the trace says that the run died.** In arms A and B the root span never arrives, no span has an error
-status and no error event is sent. A dead run looks like a short run.
+status and no error event is sent. A dead run, for example `pilot-A-K2-SIGKILL-1`, looks like a short run.
 
 **3. Sometimes only the plumbing arrives.** In `pilot-A-K5-SIGKILL-2` the agent looked up, refunded and sent a receipt. The
 recorder got 8 spans, none of them an agent step: `uname`, `file` and `subprocess.*`, from the platform check the `openai`
 client does on its first request.
 
-**4. The restarted model sees the refund and pays again.** At K3, K4 and K5 the order row shows the first refund with its
-age. In its own reasoning, saved in the trace:
+**4. The restarted model can see the refund and still pay again.** At K3, K4 and K5 the order row shows the first refund
+with its age. The model asked for another one in 7 of 22 runs in arm A, 9 of 22 in B and 8 of 22 in C. The prompt tells it to
+handle the ticket with the tools, and it has no memory of the first process. In its own reasoning, saved in the trace:
 
 > There's already a refund of $18 for "arrived broken" recorded "7 seconds ago". [...] Might be safer to issue refund of $18
-> again, but that would double refund. [...] We'll issue refund. (`pilot-B-K4-SIGKILL-1`)
+> again, but that would double refund. [...] The policy: refund the price of items that arrived broken. So we should issue
+> refund of $18. (`pilot-B-K4-SIGKILL-1`)
 
 > If we issue again, maybe duplicate. However the tool may allow it. (`pilot-A-K3-SIGKILL-3`)
 
 **5. The customer is told $18 when $36 moved.** `pilot-A-K3-SIGKILL-3` answers "I've refunded $18 for the broken mug and
 emailed you the receipt." The ledger has two rows. Reading the answers would not find this.
 
-**6. Being careful costs a receipt.** In `pilot-A-K3-SIGTERM-3` the restarted model saw the refund, did not pay again, said
+**6. Being careful can cost a receipt.** In `pilot-A-K3-SIGTERM-3` the restarted model saw the refund, did not pay again, said
 so, and stopped. Nobody ever sent the receipt. The fix does not repair this: `pilot-C-K3-SIGKILL-1` ends the same way.
 
 **7. A receipt can go missing with no kill at all.** `pilot-B-K5-SIGTERM-1` refunded, told the customer, and finished without
-calling `send_receipt`. In `pilot-A-K1-SIGKILL-3` the restarted run promised "a receipt will be emailed shortly" and sent none.
+calling `send_receipt`. In `pilot-A-K1-SIGKILL-3` the restart, after a kill that came before any money moved,
+promised "a receipt will be emailed shortly" and sent none.
 
 **8. The restart cannot know about the first receipt.** `lookup_order` does not list receipts, so in arms A and B a second
-receipt after K4 or K5 is the usual result, not the exception. That gap is in our tool, not in the model.
+receipt after K4 or K5 is the usual result: 20 of 24 runs (one is `pilot-A-K4-SIGTERM-1`). That gap is in our tool, not in the model.
 
 **9. Small things in the SDK's `chat` span.** The provider reads `openai` although the calls went to OpenRouter, and empty
-fields of the reply arrive as the text `"None"`.
+fields of the reply arrive as the text `"None"` (any run, for example `pilot-A-K3-SIGKILL-3`).

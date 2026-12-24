@@ -20,7 +20,22 @@ HELD_OUT_BATCHES = ("held-out-forwarded", "held-out")
 AFTER_MONEY = ("K2", "K3", "K4", "K5")
 AFTER_RECEIPT = ("K4", "K5")
 SHOWN = ("result", "interrupted", "intent only", "neither")
+SHOWN_AS = {
+    "result": "span with the result",
+    "interrupted": "interrupted span",
+    "intent only": "intent span only",
+    "neither": "**nothing**",
+}
 MINIMUM = 3
+ARM_NAMES = ("A: default delivery", "B: flush every step", "C: the fix")
+ARM_TEXT = {
+    "A": "tracing on at 100%, spans sent when the SDK sends them. Local paths are removed from spans before that.",
+    "B": "A, and a flush after every step.",
+    "C": "the fix: an intent span, flushed before each side effect; an idempotency key; a SIGTERM handler; after a "
+    "restart a look in the ledger, the same conversation id, and a link to the dead run. No flush after every step. "
+    "The parts were not tested one by one.",
+}
+BLOCKED = {"A": "", "B": "", "C": " \\*"}
 HEADLINES = {
     "none": "Not one span reached Sentry.",
     "one step": "The Sentry trace stops one step before the refund.",
@@ -73,11 +88,9 @@ def headline(rows: list[dict]) -> tuple[str, Counter]:
 
 
 def by_point(rows: list[dict], points: tuple, test, total: str = "**All**") -> str:
-    lines = [
-        [f"{p}: {KILL_POINTS[p]}", *(share(landed(rows, arm=a, kill=p), test) for a in ARMS)] for p in points
-    ]
+    lines = [[p, *(share(landed(rows, arm=a, kill=p), test) for a in ARMS)] for p in points]
     lines.append([total, *(f"**{share(landed(rows, arm=a, kill=points), test)}**" for a in ARMS)])
-    return table(["Killed", *(f"Arm {a}" for a in ARMS)], lines)
+    return table(["Killed", *ARM_NAMES], lines)
 
 
 def counted(values) -> str:
@@ -90,100 +103,156 @@ def spread(values: list[float], unit: str = "") -> str:
     return f"median {statistics.median(values):.1f}{unit}, {min(values):.1f} to {max(values):.1f}{unit} (n={len(values)})"
 
 
-def section_grid(rows: list[dict]) -> list[str]:
+def share_of(rows: list[dict], **where) -> str:
+    return share(
+        rows, lambda r: all(r[k] in v if isinstance(v, tuple) else r[k] == v for k, v in where.items())
+    )
+
+
+def arms_row(label: str, cells: dict[str, list[dict]], test) -> list[str]:
+    return [label, *(share(cells[a], test) for a in ARMS)]
+
+
+def in_the_trace(what: str, rows: list[dict], points: tuple, column: str) -> str:
+    """One line per kill point: span with the result / interrupted span / only the intent / nothing."""
+    lines = []
+    for point in points:
+        cells = {a: landed(rows, arm=a, kill=point) for a in ARMS}
+        for kind in SHOWN:
+            if any(r[column] == kind for cell in cells.values() for r in cell):
+                lines.append(arms_row(f"{point}: {SHOWN_AS[kind]}", cells, lambda r, k=kind: r[column] == k))
+    return table([f"{what} in the trace", *ARM_NAMES], lines)
+
+
+def section_top(rows: list[dict]) -> list[str]:
     after = {a: landed(rows, arm=a, kill=AFTER_MONEY) for a in ARMS}
+    inside = {a: landed(rows, arm=a, kill="K2") for a in ARMS}
+    receipts = {a: landed(rows, arm=a, kill=AFTER_RECEIPT) for a in ARMS}
     sentence, lists = headline(rows)
-    good = landed(rows)
-    first = rows[0]
-    parts = [
+    first, good = rows[0], landed(rows)
+    sent = all(r["sent_to_sentry"] for r in good)
+    if not sent:
+        sentence = sentence.replace("The Sentry trace", "The trace that left the process").replace(
+            "reached Sentry", "left the process"
+        )
+    [r["ms_last_chat_to_kill"] for r in inside["A"]]
+    soft = {a: landed(after[a], signal="SIGTERM") for a in ARMS}
+    hard = {a: landed(after[a], signal="SIGKILL") for a in ARMS}
+    k3 = {a: landed(rows, arm=a, kill="K3", signal="SIGKILL") for a in ARMS}
+    seen = "; ".join(f"`{steps}` in {n} of {sum(lists.values())} runs" for steps, n in lists.most_common())
+    where = (
+        "Every envelope was also sent on to Sentry; the counts here are what a recorder outside the killed process received."
+        if sent
+        else 'None of these runs was sent to Sentry: "arrived" means received by a recorder on the same machine, '
+        "outside the killed process."
+    )
+    return [
         f"**My agent refunded a customer, and then its process was killed. {sentence}**",
+        f"That is arm A, killed by SIGKILL right after the money moved (K2). Agent steps that arrived: {seen}.",
         (
-            f"SDK defaults, killed right after the money moved (K2, SIGKILL). Agent steps that arrived: "
-            f"{'; '.join(f'`{k}` in {n} runs' for k, n in lists.most_common())}."
+            f"{where} The shop, the customer and the money are invented, and the money moves in a SQLite ledger. The model, "
+            "its tool calls, the SDK, the spans and the kills are real. The test harness kills the process on purpose. Every "
+            "run is the same ticket. After the kill a new process gets that ticket again, and nothing of the old conversation."
         ),
+        "## Before and after",
+        "Runs in which the money had moved before the kill (K2 to K5).",
+        table(
+            ["", *ARM_NAMES],
+            [
+                arms_row(
+                    "Refund span in the trace",
+                    after,
+                    lambda r: r["trace_refund"] in ("result", "interrupted"),
+                ),
+                arms_row(
+                    'Only an intent span: "about to refund"',
+                    after,
+                    lambda r: r["trace_refund"] == "intent only",
+                ),
+                [
+                    "**No sign of the refund**",
+                    *(f"**{share_of(after[a], trace_refund='neither')}**" for a in ARMS),
+                ],
+                arms_row("No sign of it, killed inside the refund (K2)", inside, lambda r: not visible(r)),
+                arms_row(
+                    "Restarted model asked for the refund again", after, lambda r: r["restart_refund_calls"]
+                ),
+                ["**Customer refunded twice**", *(f"**{share(after[a], twice)}**{BLOCKED[a]}" for a in ARMS)],
+                [
+                    "Two receipts (K4, K5)",
+                    *(f"{share(receipts[a], lambda r: r['receipts'] > 1)}{BLOCKED[a]}" for a in ARMS),
+                ],
+            ],
+        ),
+        "\\* The unique key does that. It checks the key; it is not a finding.",
         (
-            "Why: a span is sent only after it ends, in batches about every 5 seconds. In these runs the model call that "
-            "asked for the refund had ended "
-            f"{spread([r['ms_last_chat_to_kill'] for r in landed(rows, arm='A', kill='K2')], ' ms')} before the kill, "
-            "at K2 in arm A, both signals. The decision and the refund share the batch that was never sent."
+            f"- **Flushing after every step is not enough.** Arm B shows every step that ended, and in "
+            f"{share(inside['B'], lambda r: not visible(r))} runs it still hides the refund the process died in.\n"
+            f"- **SIGTERM is no kinder than SIGKILL.** No sign of the refund, arm A: SIGKILL "
+            f"{share_of(hard['A'], trace_refund='neither')}, SIGTERM {share_of(soft['A'], trace_refund='neither')}. Arm B: "
+            f"{share_of(hard['B'], trace_refund='neither')} and {share_of(soft['B'], trace_refund='neither')}.\n"
+            f"- **The fix can show less than arm B.** After SIGKILL at K3 the finished refund span arrived in "
+            f"{share_of(k3['B'], trace_refund='result')} runs of arm B and {share_of(k3['C'], trace_refund='result')} of arm C, "
+            "which has the intent span only, because it does not flush after every step."
         ),
+        "## Why",
         (
-            f"Batch `{first['batch']}`: {len(good)} killed runs, each followed by a restart on the same ticket. Model "
-            f"`{first['model']}`, sentry-sdk {first['sentry_sdk']}, Python on one Mac. Arrived means: received by a "
-            f"recorder on the same machine, outside the killed process."
+            "A span is sent only after it ends, in batches about every 5 seconds. At K2 the refund span had not ended, so "
+            "there was nothing to send. The model call that asked for the refund had ended just before "
+            f"the kill (arm A, both signals: {spread(ended_ms, ' ms')}) and was still waiting for its batch. Two things in this setup matter here: the "
+            "refund is one local database write, done within that time, and the batch timer starts early, with the platform check the `openai` "
+            "client does on its first request. With a payment call of several seconds the decision could have been sent."
         ),
-        "Arms: " + " · ".join(f"**{a}** {text}" for a, text in ARMS.items()) + ".",
-        "When and with which code (UTC, commit): "
+        "## Setup",
+        f"- Batch `{first['batch']}`: {len(good)} killed runs, {per_cell(good)}. Model "
+        f"`{first['model']}`, sentry-sdk {first['sentry_sdk']}, Python, one Mac.\n"
+        + "\n".join(f"- **Arm {a}**: {text}" for a, text in ARM_TEXT.items())
+        + "\n"
+        + "\n".join(f"- {p}: {text}" for p, text in KILL_POINTS.items())
+        + "\n- When and with which code (UTC, commit): "
         + "; ".join(
             f"arm {a} {min(r['started_utc'] for r in mine)[:16]} to {max(r['started_utc'] for r in mine)[11:16]}, "
             f"{', '.join(sorted({f'`{r["code"]}`' for r in mine}))}"
             for a in ARMS
             if (mine := [r for r in rows if r["arm"] == a])
         )
-        + ".",
-        "## Before and after",
-        table(
-            ["", "A: defaults", "B: flush every step", "C: the fix"],
-            [
-                [
-                    "Money had moved, the trace shows the refund",
-                    *(f"**{share(after[a], visible)}**" for a in ARMS),
-                ],
-                [
-                    'of these, only as an intent: "about to refund"',
-                    *(
-                        f"{sum(r['trace_refund'] == 'intent only' for r in after[a])} of {sum(map(visible, after[a]))}"
-                        for a in ARMS
-                    ),
-                ],
-                [
-                    "Killed inside the refund (K2), the trace shows it",
-                    *(share(landed(after[a], kill="K2"), visible) for a in ARMS),
-                ],
-                [
-                    "Customer refunded twice after the restart",
-                    *(f"**{share(after[a], twice)}**" for a in ARMS),
-                ],
-                [
-                    "Two receipts for one ticket, killed at K4 or K5",
-                    *(share(landed(after[a], kill=AFTER_RECEIPT), lambda r: r["receipts"] > 1) for a in ARMS),
-                ],
-            ],
-        ),
-        "## The money had moved. Does the trace show the refund at all?",
-        by_point(rows, AFTER_MONEY, visible),
-        "Shown means a finished refund span, an interrupted one, or an intent span. How it was shown:",
-        table(
-            ["", *(f"Arm {a}" for a in ARMS)],
-            [
-                [kind, *(share(after[a], lambda r, k=kind: r["trace_refund"] == k) for a in ARMS)]
-                for kind in SHOWN
-            ],
-        ),
-        "## The ticket is delivered again. Is the customer refunded twice?",
+        + ". "
+        + order_of_arms(rows),
+    ]
+
+
+def per_cell(rows: list[dict]) -> str:
+    """Landed kills per arm, kill point and signal."""
+    cells = Counter((r["kill"], r["arm"], r["signal"]) for r in rows)
+    sizes = {p: sorted({n for (kill, *_), n in cells.items() if kill == p}) for p in KILL_POINTS}
+    return "runs per arm and signal: " + ", ".join(f"{p} {'/'.join(map(str, n))}" for p, n in sizes.items())
+
+
+def order_of_arms(rows: list[dict]) -> str:
+    """Say it when arm C did not run mixed with the other two."""
+    others = [r["started_utc"] for r in rows if r["arm"] != "C"]
+    fixed = [r["started_utc"] for r in rows if r["arm"] == "C"]
+    if fixed and others and min(fixed) > max(others):
+        return "Arm C ran after A and B, not mixed with them, on a free endpoint whose speed changes."
+    return "The arms ran mixed, in a shuffled order."
+
+
+def section_details(rows: list[dict]) -> list[str]:
+    return [
+        "## Kill point by kill point",
+        in_the_trace("The refund", rows, AFTER_MONEY, "trace_refund"),
+        in_the_trace("The receipt", rows, AFTER_RECEIPT, "trace_receipt"),
+        "Customer refunded twice after the restart:",
         by_point(rows, tuple(KILL_POINTS), twice),
         (
-            "In arm C the unique key in the ledger makes a second refund impossible, so that column checks the key. "
-            "Two receipts for one ticket:"
+            "The restarted model asked for the refund again. At K2 the order row does not show the first refund; at K3 to K5 "
+            "it does, with its age in seconds. In arm C the restart repairs the row from the ledger first, so it shows the "
+            "refund at K2 too."
         ),
+        by_point(rows, AFTER_MONEY, lambda r: r["restart_refund_calls"]),
+        "Two receipts for one ticket:",
         by_point(rows, AFTER_RECEIPT, lambda r: r["receipts"] > 1),
-        "## Does the restarted model ask for the refund again?",
-        "At K2 the order row does not show the first refund. At K3, K4 and K5 it does, with its age in seconds.",
-        table(
-            ["Killed", *(f"Arm {a}" for a in ARMS)],
-            [
-                [p, *(share(landed(rows, arm=a, kill=p), lambda r: r["restart_refund_calls"]) for a in ARMS)]
-                for p in AFTER_MONEY
-            ],
-        ),
-        "In arm C the restart repairs the order row from the ledger first, so the row shows the refund at K2 too.",
-        "## SIGTERM next to SIGKILL",
-        "Runs in which the money had moved and the trace shows the refund:",
-        table(
-            ["Signal", *(f"Arm {a}" for a in ARMS)],
-            [[s, *(share(landed(after[a], signal=s), visible) for a in ARMS)] for s in SIGNALS],
-        ),
-        "## What arrived, by kill point",
+        "Agent steps that arrived, with the number of runs:",
         table(
             ["Killed", "Arm", *SIGNALS],
             [
@@ -199,15 +268,14 @@ def section_grid(rows: list[dict]) -> list[str]:
                 for a in ARMS
             ],
         ),
-        "Only agent steps are listed. HTTP and subprocess spans that the SDK adds by itself are in `runs.csv`: "
+        "HTTP and subprocess spans that the SDK adds by itself are not listed. With them, "
         + "; ".join(
-            f"arm {a} {sum(r['spans_arrived'] for r in landed(rows, arm=a))} of "
-            f"{sum(r['spans_ended'] for r in landed(rows, arm=a))} ended spans arrived from the killed processes"
+            f"arm {a}: {sum(r['spans_arrived'] for r in landed(rows, arm=a))} of "
+            f"{sum(r['spans_ended'] for r in landed(rows, arm=a))}"
             for a in ARMS
         )
-        + ".",
+        + " ended spans arrived from the killed processes.",
     ]
-    return parts
 
 
 def section_parts(rows: list[dict]) -> list[str]:
@@ -220,7 +288,7 @@ def section_parts(rows: list[dict]) -> list[str]:
         [
             "intent span, flushed before the side effect",
             (
-                f"SIGKILL, money moved: the trace shows the refund in {share(hard, visible)} runs, and in "
+                f"SIGKILL, money moved: a sign of the refund arrived in {share(hard, visible)} runs, and in "
                 f"{sum(r['trace_refund'] == 'intent only' for r in hard)} of those the intent span is all there is"
             ),
         ],
@@ -270,17 +338,17 @@ def section_seen(rows: list[dict]) -> list[str]:
             f"{sum(r['receipts'] == 0 and r['ledger_rows'] > 0 for r in good)} of {len(good)}."
         ),
         (
-            f"Runs that never got to their kill point: {len(missed)}. They are counted here and nowhere else. In "
+            f"Runs that never got to their kill point, left out of every table: {len(missed)}. In "
             f"{sum(r['money_moved'] and not r['receipt_written'] for r in missed)} of them the model refunded and "
             "finished without sending the receipt, with nobody killing it."
         ),
         (
             "Runs lost to the model provider or the harness: "
-            f"{', '.join(f'{n} {what}' for what, n in bad.items()) or 'none'}. Each was replaced by another run."
+            f"{', '.join(f'{n} {what}' for what, n in bad.items()) or 'none'}. Another run of the same cell took the place of each."
         ),
         (
-            "Payment sizes in dollars, over all ledger rows of the landed runs: "
-            f"{', '.join(f'{k} × {n}' for k, n in amounts.most_common())}. The right one is 18.00."
+            f"Payments in the landed runs: {', '.join(f'{n} of ${k}' for k, n in amounts.most_common())}. The right "
+            "amount is $18.00."
         ),
         (
             f"Most refunds on one ticket: {max(r['ledger_rows'] for r in good)}; largest total: "
@@ -291,54 +359,65 @@ def section_seen(rows: list[dict]) -> list[str]:
             f"{spread([float(x) for r in good for x in r['chat_s'].split()], ' s')}."
         ),
     ]
-    return ["## Other things in these runs", "\n".join(f"- {note}" for note in notes)]
+    return [f"## Other things in batch `{rows[0]['batch']}`", "\n".join(f"- {note}" for note in notes)]
 
 
-def section_probes(rows: list[dict]) -> list[str]:
-    lines = []
-    for point, text in PROBES.items():
-        cell = landed(rows, kill=point)
-        lines.append(
-            [
-                f"{point}: {text}",
-                len(cell),
-                share(cell, lambda r: r["money_moved"]),
-                counted(r["trace_refund"] for r in cell),
-                share(cell, lambda r: r["decide_money_moved"] is True),
-                share(cell, twice),
-            ]
-        )
+def section_probes(rows: list[dict], grid: list[dict]) -> list[str]:
+    cells = {f"{point}: {text}": landed(rows, kill=point) for point, text in PROBES.items()}
+    cells["K2, and nobody listens at the DSN: the connection is refused"] = landed(rows, refused=True)
+    lines = [
+        [
+            text,
+            len(cell),
+            share(cell, lambda r: r["money_moved"]),
+            counted(SHOWN_AS[r["trace_refund"]].strip("*") for r in cell),
+            share(cell, lambda r: r["decide_money_moved"] is True),
+            share(cell, twice),
+        ]
+        for text, cell in cells.items()
+    ]
+    fixed = landed(grid, arm="C")
+    no_receipt = [r for r in fixed if r["money_moved"] and r["receipts"] == 0]
+    first = landed(fixed, kill="K1", signal="SIGKILL")
     limits = [
         (
-            '- P1: an intent is not a payment. The trace says "about to refund" and no money moved. Only the '
-            "ledger can tell, which is why the restart asks it."
-        ),
-        "- P2: a kill during the flush leaves no trace at all. The money had not moved yet.",
-        (
-            "- P3: if Sentry does not answer, the flush gives up after its timeout and the refund goes ahead. A "
-            "kill after that is as invisible as before the fix; only the restart finds the money. The other choice is to stop refunding when "
-            "tracing is down."
+            'An intent is not a payment (P1). The trace says "about to refund" and no money moved. Only the ledger knows, '
+            "which is why the restart asks it."
         ),
         (
-            "- The key is one refund per ticket and order. A second, honest refund on the same ticket would be "
-            "refused too."
+            "If the spans cannot be delivered, the refund goes ahead without a trace (P3, and the refused connection). The "
+            f"flush gives up after {config.FLUSH_TIMEOUT_S:.0f} seconds, or in milliseconds if the connection is refused, and "
+            "`flush()` returns `None` either way, so the agent is not told. Only the restart finds the money. The other "
+            "choice is to stop refunding when tracing is down."
         ),
-        "- Arm C does not flush after every step, so the last finished step can be missing where arm B shows it.",
+        "In P2 and P3 the recorder was silent from the start of the process, so the earlier steps are missing too.",
+        (
+            "After SIGKILL nothing in the trace says that the run is dead. The money is found when the ticket is delivered "
+            "again. If it never is, nobody looks."
+        ),
+        (
+            f"Killed by SIGKILL before the first side effect (K1), arm C sends no agent step in "
+            f"{share_of(first, steps_arrived='none')} runs, and the restart's link points to a span that never arrived in "
+            f"{share_of(first, restart_links_to='a span that never arrived')}."
+        ),
+        (
+            f"The fix does not make the model finish the job: in {share(fixed, lambda r: r in no_receipt)} arm C runs the "
+            "money had moved and no receipt was ever sent."
+        ),
+        (
+            "One refund per ticket and order. A second, honest refund on the same ticket moves no money, but the tool answers "
+            "`ok: true` with the first refund and a note, so the trace has two refund spans for one payment."
+        ),
+        (
+            "The amount check runs before the key. A repeat of a full refund would be refused as too much, not answered with "
+            "the first refund. These runs refund $18 of $36 and never get there."
+        ),
     ]
+    header = ["Arm C, SIGKILL", "Runs", "Money moved before the kill", "The refund in the dead run's trace"]
     return [
         "## What the fix does not catch",
-        table(
-            [
-                "Arm C, SIGKILL",
-                "Runs",
-                "Money moved",
-                "Refund in the trace",
-                "The restart's `decide` span says it moved",
-                "Refunded twice",
-            ],
-            lines,
-        ),
-        "\n".join(limits),
+        table([*header, "The restart's `decide` span says it moved", "Refunded twice"], lines),
+        "\n".join(f"- {limit}" for limit in limits),
     ]
 
 
@@ -372,9 +451,9 @@ def section_price(rows: list[dict], clean: list[dict]) -> list[str]:
                 ),
             ],
         ),
-        "The recorder is on the same machine: a real network adds its round trip to every one of these flushes.",
+        "The recorder is on the same machine: a real network adds its round trip to each flush that gets an answer.",
         f"Agent spans in a run nobody kills: arm A {spans('A')}; arm C {spans('C')}.",
-        "The restarted process, after a kill at K2 to K5, on average:",
+        f"The restarted process, after a kill at K2 to K5, average per run (n={', '.join(str(len(landed(rows, arm=a, kill=AFTER_MONEY))) for a in ARMS)}):",
         table(
             ["", *(f"Arm {a}" for a in ARMS)],
             [
@@ -387,6 +466,11 @@ def section_price(rows: list[dict], clean: list[dict]) -> list[str]:
             ],
         ),
     ]
+
+
+def intents(rows: list[dict]) -> str:
+    only = sum(r["trace_refund"] == "intent only" for r in rows)
+    return f" ({only} intent only)" if only else ""
 
 
 def section_held_out(batches: dict[str, list[dict]]) -> list[str]:
@@ -411,23 +495,23 @@ def section_held_out(batches: dict[str, list[dict]]) -> list[str]:
                     unreached,
                     share(cell, lambda r: r["spans_arrived"]),
                     len(moved),
-                    share(moved, visible),
+                    f"{share(moved, visible)}{intents(moved)}",
                     share(moved, twice),
                 ]
             )
-        header = ["Arm", "Kills landed", "Finished first", "Any span arrived", "Money had moved"]
+        header = ["Arm", "Kills landed", "Finished first", "Any span arrived", "Money moved before the kill"]
         parts += [
             f"Batch `{batch}`, {heldout.KILLS} moments for each arm:",
-            table([*header, "of these, refund in the trace", "of these, refunded twice"], lines),
+            table([*header, "of these, refund or intent in the trace", "of these, refunded twice"], lines),
             table(
                 [
                     "Run",
                     "Signal",
                     "Second",
                     "Landed in",
-                    "Money moved",
+                    "Money moved before the kill",
                     "Steps that arrived",
-                    "Refunds in the ledger",
+                    "Refunds after the restart",
                 ],
                 [
                     [
@@ -443,6 +527,18 @@ def section_held_out(batches: dict[str, list[dict]]) -> list[str]:
                 ],
             ),
         ]
+        lost = {
+            a: [r for r in rows if r["arm"] == a and r["kill_reached"] and r["money_moved"]]
+            for a in heldout.ARMS
+        }
+        parts.append(
+            "Where only the restart was lost to the provider, the dead run's trace is still good. With those runs, a sign "
+            "of the refund arrived in: "
+            + "; ".join(f"arm {a} {share(found, visible)}" for a, found in lost.items())
+            + ". A whole run takes about "
+            + " and ".join(f"{heldout.median_length(a):.1f} s (arm {a})" for a in heldout.ARMS)
+            + ", less than one 5-second batch, so nothing arriving from arm A is what to expect."
+        )
         parts += [f"Short of the plan: {why}" for cell, why in recorded_reasons().items() if cell == batch]
     return parts
 
@@ -489,9 +585,10 @@ def main() -> int:
     write_csv("probes.csv", probes)
     write_csv("heldout.csv", [r for found in held_out.values() for r in found] + load_rows(heldout.CLEAN))
     parts = ["# Results", "Built by `uv run python -m lastgasp.report` from the saved runs. Do not edit."]
-    parts += section_grid(rows) + section_parts(rows)
+    parts += section_top(rows)
     parts += section_held_out(held_out) if held_out else []
-    parts += section_price(rows, clean) + section_probes(probes) + section_seen(rows)
+    parts += section_probes(probes, rows) + section_parts(rows) + section_price(rows, clean)
+    parts += section_seen(rows) + section_details(rows)
     (config.EVIDENCE / "RESULTS.md").write_text("\n\n".join(parts) + "\n")
     return 0
 

@@ -13,8 +13,8 @@ One folder per run, `runs/<batch>/<run id>/`:
 | `clean` | 8 | nobody kills the worker, main model: 5 of arm A, 3 of arm C |
 | `clean-held-out` | 6 | the same on the second model: 3 of each arm; their median lengths time the held-out kills |
 | `pilot` | see `RESULTS.md` | the kill grid: every arm, kill point and signal; arms A and B first, arm C after the fix was frozen |
-| `probes` | 9 | arm C at three moments the fix does not cover (P1, P2, P3) |
-| `held-out` | 12 | second model, killed from outside at pre-drawn moments, arms A and C |
+| `probes` | 12 | arm C where the fix does not help: P1, P2, P3, and K2 with nobody listening at the DSN; 3 runs each |
+| `held-out` | 16 | second model, killed from outside, arms A and C: 6 pre-drawn moments each, plus 4 retries after provider errors |
 | `hand` | 7 | one SIGKILL at each of K1 to K5, one SIGTERM at K2, and one K4 run that never got to its kill point; a first look, not part of any published count |
 
 `uv run python -m lastgasp.report` rebuilds `RESULTS.md`, `runs.csv`, `probes.csv` and `heldout.csv` from these folders.

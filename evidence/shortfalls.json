@@ -1,3 +1,3 @@
 {
- "held-out": "moment 6 has no counted run in arm C. In `C-6` the kill landed and the trace arrived, but Groq's limit of 100 requests a day ran out during the restart; the three retries failed for the same reason."
+ "held-out": "moment 6 has no counted run in arm C. In `C-6` the kill landed and the trace arrived, but the restart got HTTP 429 from Groq (\"requests per day (RPD): Limit 100, Used 100\"), and so did the three retries."
 }

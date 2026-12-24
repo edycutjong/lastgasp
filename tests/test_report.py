@@ -34,8 +34,8 @@ def test_report_is_rebuilt_from_saved_runs(scripted, monkeypatch, capsys):
     monkeypatch.setattr("sys.argv", ["report"])
     assert report.main() == 0
     text = (config.EVIDENCE / "RESULTS.md").read_text()
-    k2 = next(line for line in text.splitlines() if line.startswith("| K2: inside"))
-    assert k2.endswith("| 0 of 1 | 0 of 1 | 1 of 1 |")  # the first table: is the refund in the trace
+    assert "| **No sign of the refund** | **1 of 1** | **1 of 1** | **0 of 1** |" in text
+    assert "None of these runs was sent to Sentry" in text and "The Sentry trace" not in text
     report.main()
     assert (config.EVIDENCE / "RESULTS.md").read_text() == text
     assert len((config.EVIDENCE / "runs.csv").read_text().splitlines()) == 4
