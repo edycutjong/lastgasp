@@ -1,0 +1,143 @@
+"""Start the worker, let it die (or not), deliver the ticket again, and save what happened.
+
+python -m lastgasp.run --clean 5                    five runs that nobody kills
+python -m lastgasp.run --arm A --kill K2 --signal SIGKILL --batch hand
+"""
+
+import argparse
+import json
+import shutil
+import subprocess
+import sys
+import time
+from importlib.metadata import version
+from pathlib import Path
+
+from . import config
+from .agent import KILL_POINTS
+from .recorder import Recorder
+from .store import Store
+
+SETTLE_S = 0.5  # time for bytes already on the wire to be read after a kill
+RUN_TIMEOUT_S = 300
+
+
+def start_worker(
+    folder: Path, recorder: Recorder, run_id: str, attempt: int, options: argparse.Namespace, kill: bool
+):
+    command = [sys.executable, "-m", "lastgasp.agent", str(folder), "--run-id", run_id, "--arm", options.arm]
+    command += ["--attempt", str(attempt), "--model", options.model, "--dsn", recorder.dsn]
+    if kill:
+        command += ["--kill", options.kill, "--signal", options.signal]
+    with (folder / f"stderr-{attempt}.log").open("w") as errors:
+        try:
+            code = subprocess.run(command, check=False, stderr=errors, timeout=RUN_TIMEOUT_S).returncode
+        except subprocess.TimeoutExpired:
+            code = "timeout"
+    time.sleep(SETTLE_S)
+    return code
+
+
+def events(folder: Path, attempt: int) -> list[dict]:
+    path = folder / f"events-{attempt}.jsonl"
+    return [json.loads(line) for line in path.read_text().splitlines()] if path.exists() else []
+
+
+def one_run(recorder: Recorder, run_id: str, options: argparse.Namespace) -> dict:
+    folder = config.DATA / options.batch / run_id
+    if folder.exists():
+        shutil.rmtree(folder)
+    store = Store.create(folder)
+    recorder.output = folder / "envelopes.jsonl"
+    recorder.output.touch()
+
+    attempts = []
+    for attempt in (1, 2) if options.kill else (1,):
+        started = time.time()
+        code = start_worker(
+            folder, recorder, run_id, attempt, options, kill=bool(options.kill) and attempt == 1
+        )
+        log = events(folder, attempt)
+        attempts.append(
+            {"attempt": attempt, "started": started, "exit": code, "events": log, "after": store.snapshot()}
+        )
+        if any(e["kind"] == "request" and not e["ok"] for e in log):
+            break  # the provider failed: keep the evidence, deliver nothing more
+    store.close()
+
+    truth = {
+        "run_id": run_id,
+        "batch": options.batch,
+        "arm": options.arm,
+        "kill": options.kill,
+        "signal": options.signal if options.kill else None,
+        "model": config.MODELS[options.model].model,
+        "provider": config.MODELS[options.model].provider,
+        "sentry_sdk": version("sentry-sdk"),
+        "openai": version("openai"),
+        "forwarded": bool(recorder.upstream),
+        "attempts": attempts,
+    }
+    save(folder, truth)
+    return truth
+
+
+def save(folder: Path, truth: dict) -> None:
+    """Copy one run into evidence/: what arrived, what ended inside the process, and what really happened."""
+    target = config.EVIDENCE / "runs" / truth["batch"] / truth["run_id"]
+    if target.exists():
+        shutil.rmtree(target)
+    target.mkdir(parents=True)
+    shutil.copy(folder / "envelopes.jsonl", target / "envelopes.jsonl")
+    with (target / "ended.jsonl").open("w") as out:
+        for attempt in (1, 2):
+            path = folder / f"ended-{attempt}.jsonl"
+            if path.exists():
+                out.write(path.read_text())
+    (target / "truth.json").write_text(json.dumps(truth, indent=1) + "\n")
+
+
+def summary(truth: dict) -> str:
+    parts = [truth["run_id"]]
+    for a in truth["attempts"]:
+        requests = [e for e in a["events"] if e["kind"] == "request"]
+        tools = [e["name"] for e in a["events"] if e["kind"] == "tool"]
+        times = " ".join(f"{e['s']:.1f}" for e in requests)
+        rows = a["after"]
+        parts.append(
+            f"#{a['attempt']} exit {a['exit']} | chat s {times} | {', '.join(tools)} | "
+            f"ledger {[p['amount_cents'] / 100 for p in rows['ledger']]} receipts {len(rows['outbox'])}"
+        )
+    return "\n   ".join(parts)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--clean", type=int, metavar="N", help="N runs without a kill")
+    parser.add_argument("--kill", choices=list(KILL_POINTS))
+    parser.add_argument("--signal", choices=["SIGKILL", "SIGTERM"], default="SIGKILL")
+    parser.add_argument("--arm", choices=["A", "B"], default="A")
+    parser.add_argument("--model", choices=list(config.MODELS), default=config.MAIN_MODEL)
+    parser.add_argument("--batch", default=None, help="folder under evidence/runs/")
+    parser.add_argument("--runs", type=int, default=1)
+    parser.add_argument("--first", type=int, default=1, help="number of the first run")
+    parser.add_argument("--forward", action="store_true", help="also send every envelope to the real DSN")
+    options = parser.parse_args()
+    if bool(options.clean) == bool(options.kill):
+        parser.error("choose either --clean N or --kill K1..K5")
+    options.batch = options.batch or ("clean" if options.clean else "hand")
+    upstream = config.sentry_dsn() if options.forward else None
+    if options.forward and not upstream:
+        parser.error("--forward needs SENTRY_DSN")
+
+    cell = "clean" if options.clean else f"{options.kill}-{options.signal}"
+    with Recorder(upstream) as recorder:
+        for number in range(options.first, options.first + (options.clean or options.runs)):
+            print(
+                summary(one_run(recorder, f"{options.batch}-{options.arm}-{cell}-{number}", options)),
+                flush=True,
+            )
+
+
+if __name__ == "__main__":
+    main()
