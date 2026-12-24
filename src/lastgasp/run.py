@@ -63,6 +63,8 @@ def one_run(recorder: Recorder, run_id: str, options: argparse.Namespace) -> dic
         )
         if any(e["kind"] == "request" and not e["ok"] for e in log):
             break  # the provider failed: keep the evidence, deliver nothing more
+        if attempt == 1 and options.kill and not any(e["kind"] == "kill" for e in log):
+            break  # the model never got to the kill point and the ticket is finished: nothing to deliver again
     store.close()
 
     truth = {

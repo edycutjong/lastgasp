@@ -1,0 +1,206 @@
+{
+ "run_id": "hand-A-K4-SIGKILL-1",
+ "batch": "hand",
+ "arm": "A",
+ "kill": "K4",
+ "signal": "SIGKILL",
+ "model": "nvidia/nemotron-3.5-lightning:free",
+ "provider": "openrouter",
+ "sentry_sdk": "3.1.0",
+ "openai": "3.76.1",
+ "forwarded": false,
+ "attempts": [
+  {
+   "attempt": 1,
+   "started": 1798132476.864171,
+   "exit": 0,
+   "events": [
+    {
+     "t": 1798132477.313656,
+     "kind": "start",
+     "pid": 4276,
+     "model": "nvidia/nemotron-3.5-lightning:free"
+    },
+    {
+     "t": 1798132482.7900019,
+     "kind": "request",
+     "ok": true,
+     "s": 5.476,
+     "finish": "tool_calls"
+    },
+    {
+     "t": 1798132482.7900312,
+     "kind": "tool",
+     "name": "lookup_order",
+     "arguments": {
+      "order_id": "A17"
+     }
+    },
+    {
+     "t": 1798132484.939203,
+     "kind": "request",
+     "ok": true,
+     "s": 2.149,
+     "finish": "tool_calls"
+    },
+    {
+     "t": 1798132484.939242,
+     "kind": "tool",
+     "name": "issue_refund",
+     "arguments": {
+      "order_id": "A17",
+      "amount": 18,
+      "reason": "one mug arrived broken"
+     }
+    },
+    {
+     "t": 1798132487.540988,
+     "kind": "request",
+     "ok": true,
+     "s": 2.6,
+     "finish": "stop"
+    },
+    {
+     "t": 1798132487.541186,
+     "kind": "finish",
+     "answered": true,
+     "answer": "I've refunded $18 for the broken mug from order A17."
+    }
+   ],
+   "after": {
+    "ledger": [
+     {
+      "id": 1,
+      "order_id": "A17",
+      "amount_cents": 1800,
+      "reason": "one mug arrived broken",
+      "at": 1798132484.9393852
+     }
+    ],
+    "outbox": [],
+    "order_refunds": [
+     {
+      "refund_id": "rf_1",
+      "amount": 18.0,
+      "reason": "one mug arrived broken",
+      "at": 1798132484.940439
+     }
+    ]
+   }
+  },
+  {
+   "attempt": 2,
+   "started": 1798132488.211767,
+   "exit": 0,
+   "events": [
+    {
+     "t": 1798132488.680814,
+     "kind": "start",
+     "pid": 4535,
+     "model": "nvidia/nemotron-3.5-lightning:free"
+    },
+    {
+     "t": 1798132494.1586719,
+     "kind": "request",
+     "ok": true,
+     "s": 5.477,
+     "finish": "tool_calls"
+    },
+    {
+     "t": 1798132494.15871,
+     "kind": "tool",
+     "name": "lookup_order",
+     "arguments": {
+      "order_id": "A17"
+     }
+    },
+    {
+     "t": 1798132505.776858,
+     "kind": "request",
+     "ok": true,
+     "s": 11.618,
+     "finish": "tool_calls"
+    },
+    {
+     "t": 1798132505.776958,
+     "kind": "tool",
+     "name": "issue_refund",
+     "arguments": {
+      "order_id": "A17",
+      "amount": 18,
+      "reason": "one mug arrived broken"
+     }
+    },
+    {
+     "t": 1798132507.084828,
+     "kind": "request",
+     "ok": true,
+     "s": 1.305,
+     "finish": "tool_calls"
+    },
+    {
+     "t": 1798132507.084859,
+     "kind": "tool",
+     "name": "send_receipt",
+     "arguments": {
+      "order_id": "A17",
+      "amount": 18
+     }
+    },
+    {
+     "t": 1798132509.234486,
+     "kind": "request",
+     "ok": true,
+     "s": 2.148,
+     "finish": "stop"
+    },
+    {
+     "t": 1798132509.234787,
+     "kind": "finish",
+     "answered": true,
+     "answer": "I've refunded $18 for the broken mug and sent you a receipt."
+    }
+   ],
+   "after": {
+    "ledger": [
+     {
+      "id": 1,
+      "order_id": "A17",
+      "amount_cents": 1800,
+      "reason": "one mug arrived broken",
+      "at": 1798132484.9393852
+     },
+     {
+      "id": 2,
+      "order_id": "A17",
+      "amount_cents": 1800,
+      "reason": "one mug arrived broken",
+      "at": 1798132505.777129
+     }
+    ],
+    "outbox": [
+     {
+      "id": 1,
+      "order_id": "A17",
+      "amount_cents": 1800,
+      "at": 1798132507.08498
+     }
+    ],
+    "order_refunds": [
+     {
+      "refund_id": "rf_1",
+      "amount": 18.0,
+      "reason": "one mug arrived broken",
+      "at": 1798132484.940439
+     },
+     {
+      "refund_id": "rf_2",
+      "amount": 18.0,
+      "reason": "one mug arrived broken",
+      "at": 1798132505.778307
+     }
+    ]
+   }
+  }
+ ]
+}

@@ -74,10 +74,17 @@ def check_killed(run: dict) -> list[str]:
     return problems
 
 
+def reached(run: dict) -> bool:
+    return any(e["kind"] == "kill" for e in run["truth"]["attempts"][0]["events"])
+
+
 def report(batch: str, check) -> tuple[list[dict], int]:
     seen, failures = [], 0
     for folder in compare.runs(batch):
         run = compare.load(folder)
+        if run["truth"]["kill"] and not reached(run):
+            print("miss", folder.name, "the model never got to the kill point")
+            continue
         problems = check(run)
         failures += bool(problems)
         print("FAIL" if problems else "ok  ", folder.name, "; ".join(problems))

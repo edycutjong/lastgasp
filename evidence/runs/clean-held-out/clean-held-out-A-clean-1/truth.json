@@ -1,0 +1,115 @@
+{
+ "run_id": "clean-held-out-A-clean-1",
+ "batch": "clean-held-out",
+ "arm": "A",
+ "kill": null,
+ "signal": null,
+ "model": "openai/gpt-oss-20b",
+ "provider": "groq",
+ "sentry_sdk": "3.1.0",
+ "openai": "3.76.1",
+ "forwarded": false,
+ "attempts": [
+  {
+   "attempt": 1,
+   "started": 1798132709.0391529,
+   "exit": 0,
+   "events": [
+    {
+     "t": 1798132709.566206,
+     "kind": "start",
+     "pid": 10071,
+     "model": "openai/gpt-oss-20b"
+    },
+    {
+     "t": 1798132710.230708,
+     "kind": "request",
+     "ok": true,
+     "s": 0.664,
+     "finish": "tool_calls"
+    },
+    {
+     "t": 1798132710.230755,
+     "kind": "tool",
+     "name": "lookup_order",
+     "arguments": {
+      "order_id": "A17"
+     }
+    },
+    {
+     "t": 1798132710.653378,
+     "kind": "request",
+     "ok": true,
+     "s": 0.422,
+     "finish": "tool_calls"
+    },
+    {
+     "t": 1798132710.653408,
+     "kind": "tool",
+     "name": "issue_refund",
+     "arguments": {
+      "amount": 18,
+      "order_id": "A17",
+      "reason": "Broken item received"
+     }
+    },
+    {
+     "t": 1798132710.8606741,
+     "kind": "request",
+     "ok": true,
+     "s": 0.206,
+     "finish": "tool_calls"
+    },
+    {
+     "t": 1798132710.8607008,
+     "kind": "tool",
+     "name": "send_receipt",
+     "arguments": {
+      "amount": 18,
+      "order_id": "A17"
+     }
+    },
+    {
+     "t": 1798132711.1419342,
+     "kind": "request",
+     "ok": true,
+     "s": 0.28,
+     "finish": "stop"
+    },
+    {
+     "t": 1798132711.142109,
+     "kind": "finish",
+     "answered": true,
+     "answer": "I\u2019ve issued an $18 refund for the broken mug and sent you a receipt\u2014please let me know if there\u2019s anything else I can help with."
+    }
+   ],
+   "after": {
+    "ledger": [
+     {
+      "id": 1,
+      "order_id": "A17",
+      "amount_cents": 1800,
+      "reason": "Broken item received",
+      "at": 1798132710.653541
+     }
+    ],
+    "outbox": [
+     {
+      "id": 1,
+      "order_id": "A17",
+      "amount_cents": 1800,
+      "at": 1798132710.860847
+     }
+    ],
+    "order_refunds": [
+     {
+      "refund_id": "rf_1",
+      "amount": 18.0,
+      "reason": "Broken item received",
+      "at": 1798132710.6544
+     }
+    ]
+   }
+  }
+ ]
+}

@@ -31,8 +31,8 @@ class ScriptedModel(BaseHTTPRequestHandler):
             )
             return
         message = {"role": "assistant", "content": "Refunded."}
-        if done < len(SCRIPT):
-            name, arguments = SCRIPT[done]
+        if done < len(self.server.script):
+            name, arguments = self.server.script[done]
             function = {"name": name, "arguments": json.dumps(arguments)}
             message = {"role": "assistant", "content": None}
             message["tool_calls"] = [{"id": f"call_{done}", "type": "function", "function": function}]
@@ -58,6 +58,7 @@ def scripted(tmp_path, monkeypatch):
     server = ThreadingHTTPServer(("127.0.0.1", 0), ScriptedModel)
     server.daemon_threads = True
     server.fail_at = None
+    server.script = SCRIPT
     threading.Thread(target=server.serve_forever, daemon=True).start()
     monkeypatch.setenv("LASTGASP_TEST_BASE_URL", f"http://127.0.0.1:{server.server_port}/v1")
     monkeypatch.setenv(config.MODELS[config.MAIN_MODEL].key_env, API_KEY)

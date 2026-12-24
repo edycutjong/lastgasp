@@ -47,3 +47,11 @@ def test_provider_error_is_flagged_and_not_delivered_again(scripted, options):
     assert len(truth["attempts"]) == 1
     row = compare.row(saved("r1"))
     assert row["api_error"] and not row["kill_reached"]
+
+
+def test_kill_point_the_model_never_reaches(scripted, options):
+    scripted.script = scripted.script[:2]  # no receipt
+    with Recorder() as recorder:
+        truth = one_run(recorder, "r1", options(kill="K4"))
+    assert [a["exit"] for a in truth["attempts"]] == [0]
+    assert not compare.row(saved("r1"))["kill_reached"]
