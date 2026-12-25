@@ -7,7 +7,7 @@ Killed inside the refund step with default delivery, that was so in 10 runs of 1
 
 ![A black sheet of paper torn off halfway over a ledger page. It reads "The trace stopped." The ledger page reads "$18.00. The money didn't."](docs/cover.png)
 
-lastgasp is a small refund agent and a test rig that kills it around every tool call, then puts the trace next to
+lastgasp is a small refund agent and a test rig that has it killed around every tool call, then puts the trace next to
 the payment ledger. Built for the [Sentry Agent Tracing Challenge](https://dev.to/challenges/sentry-2026-12-02)
 on DEV.
 
@@ -149,8 +149,8 @@ uv run python -m lastgasp.grid --batch mine --arms A,C --runs 1
 uv run python -m lastgasp.compare mine --short
 ```
 
-OpenRouter gives 50 free requests a day to an account that has bought less than $10 of credit, and 1,000 after
-that ([limits](https://openrouter.ai/docs/api-reference/limits)). The 50 are enough for the two runs, not for the
+OpenRouter gives 50 free requests a day, or 1,000 once the account has bought about $10 of credit
+([limits](https://openrouter.ai/docs/api-reference/limits)). The 50 are enough for the two runs, not for the
 grid. A saved grid run is not repeated, so you can stop and start again.
 
 To rebuild the result tables from the saved files, and to run the tests, you need no key:
