@@ -157,7 +157,7 @@ To rebuild the result tables from the saved files, and to run the tests, you nee
 
 ```bash
 uv run python -m lastgasp.report
-uv run pytest -q
+uv run pytest -q     # 120 tests; none calls a model or Sentry
 ```
 
 ## How the recorder works
