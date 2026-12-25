@@ -1,0 +1,87 @@
+{
+ "run_id": "held-out-forwarded-C-3",
+ "batch": "held-out-forwarded",
+ "arm": "C",
+ "kill": "time",
+ "signal": "SIGKILL",
+ "platform": "macOS-27.2.1-arm64-arm-64bit",
+ "refused": false,
+ "killed_at_s": 0.513,
+ "model": "openai/gpt-oss-20b",
+ "provider": "groq",
+ "sentry_sdk": "3.1.0",
+ "openai": "3.76.1",
+ "code": "0deea7015d",
+ "forwarded": [
+  {
+   "status": 200,
+   "ms": 75
+  },
+  {
+   "status": 200,
+   "ms": 67
+  },
+  {
+   "status": 200,
+   "ms": 73
+  }
+ ],
+ "attempts": [
+  {
+   "attempt": 1,
+   "started": 1798163879.987332,
+   "exit": -9,
+   "events": [
+    {
+     "t": 1798163880.750392,
+     "kind": "start",
+     "pid": 78738,
+     "model": "openai/gpt-oss-20b"
+    },
+    {
+     "t": 1798163881.34374,
+     "kind": "kill",
+     "point": "time",
+     "signal": "SIGKILL"
+    }
+   ],
+   "after": {
+    "ledger": [],
+    "outbox": [],
+    "order_refunds": []
+   }
+  },
+  {
+   "attempt": 2,
+   "started": 1798163881.935338,
+   "exit": 1,
+   "events": [
+    {
+     "t": 1798163884.663082,
+     "kind": "start",
+     "pid": 78814,
+     "model": "openai/gpt-oss-20b"
+    },
+    {
+     "t": 1798163884.665196,
+     "kind": "decide",
+     "money_moved": false,
+     "repaired": false
+    },
+    {
+     "t": 1798163884.907104,
+     "kind": "request",
+     "ok": false,
+     "s": 0.241,
+     "error": "RateLimitError",
+     "status": 429
+    }
+   ],
+   "after": {
+    "ledger": [],
+    "outbox": [],
+    "order_refunds": []
+   }
+  }
+ ]
+}

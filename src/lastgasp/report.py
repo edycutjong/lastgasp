@@ -689,8 +689,8 @@ def section_counts() -> list[str]:
                 totals = [sum(int(r[c]) for r in cell) for c in columns]
                 counted = sum(r["dead_root_shown"] == "True" for r in cell)
                 lines.append([f"`{batch}` {arm} {signal}", len(cell), counted, *totals])
-                before = dead.get((arm, signal), (0, 0))
-                dead[arm, signal] = (before[0] + counted, before[1] + len(cell))
+                if batch == rows[0]["batch"]:  # the sentence below is about one grid, not two added up
+                    dead[arm, signal] = (counted, len(cell))
     by_signal = "; ".join(f"{arm} {signal} {n} of {of}" for (arm, signal), (n, of) in dead.items())
     return [
         "## What Sentry's Agents pages can count",
@@ -704,8 +704,8 @@ def section_counts() -> list[str]:
         ),
         (
             "A killed run is an Agent Run for Sentry only if its `invoke_agent` span got out, and that span ends "
-            f"last. Killed runs for which it did: {by_signal}. Only a process that can still run code when the "
-            "signal arrives gets it out, which in this grid means arm C's SIGTERM handler."
+            f"last. Killed runs of batch `{rows[0]['batch']}` for which it did: {by_signal}. Only a process that can "
+            "still run code when the signal arrives gets it out, which here means arm C's SIGTERM handler."
         ),
         table(
             [

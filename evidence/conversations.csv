@@ -113,3 +113,9 @@ published,published-C-K5-SIGKILL-3,C,K5,SIGKILL,True,True,True,6,4,0,True,2,0
 published,published-C-K5-SIGTERM-1,C,K5,SIGTERM,True,True,True,7,6,1,True,2,0
 published,published-C-K5-SIGTERM-3,C,K5,SIGTERM,True,True,True,7,6,1,True,2,0
 published,published-C-K5-SIGTERM-4,C,K5,SIGTERM,True,True,True,5,4,1,True,2,0
+held-out-forwarded,held-out-forwarded-A-1,A,time,SIGKILL,False,False,False,,,,,0,
+held-out-forwarded,held-out-forwarded-A-2,A,time,SIGTERM,False,False,False,,,,,0,
+held-out-forwarded,held-out-forwarded-A-3,A,time,SIGKILL,False,False,False,,,,,0,
+held-out-forwarded,held-out-forwarded-C-1,C,time,SIGKILL,False,False,False,,,,,0,
+held-out-forwarded,held-out-forwarded-C-2,C,time,SIGTERM,True,True,True,6,5,1,True,2,0
+held-out-forwarded,held-out-forwarded-C-3-retry-2,C,time,SIGKILL,False,False,False,,,,,0,

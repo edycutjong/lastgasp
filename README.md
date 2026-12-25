@@ -14,8 +14,7 @@ A **trace** is the record of one agent run. Each step in it, such as a model cal
 The Sentry SDK sends a span only after that step ends, in batches about every 5 seconds. A killed process takes
 whatever it had not sent with it.
 
-The grid below was sent to a real Sentry project and read back through its API (the second-model and probe runs
-were not): **3,623 spans left the processes, and Sentry returns all 3,623.** The loss happens before Sentry, in the process that dies. The picture is drawn from
+The grid below was sent to a real Sentry project and read back through its API: **3,623 spans left the processes, and Sentry returns all 3,623.** The loss happens before Sentry, in the process that dies. The picture is drawn from
 one of those runs, [`published-A-K2-SIGKILL-1`](evidence/runs/published/published-A-K2-SIGKILL-1).
 
 ## The grid
@@ -44,6 +43,9 @@ restarted model still asked for the refund again in 14 of 32 runs.
   frozen (small numbers): when money had moved, the trace had a refund step or note in 0 of 2 runs without the fix
   and 3 of 3 with it (in one of the 3, only the note). These runs are shorter than one 5-second batch,
   so nothing arriving without the fix is what to expect. One planned fix run is missing (provider's daily limit).
+  That pass stayed local. A second pass went to Sentry, with the first 3 of the 6 moments for each setup (the daily
+  limit covered no more): money had moved in one run of each, and the refund was in the trace with the fix (1 of 1)
+  and not without it (0 of 1).
 
 Every count, kill point by kill point: [`evidence/RESULTS.md`](evidence/RESULTS.md). What stood out in the
 traces, with run ids: [`evidence/OBSERVATIONS.md`](evidence/OBSERVATIONS.md).

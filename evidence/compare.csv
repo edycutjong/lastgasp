@@ -115,3 +115,11 @@ published,published-C-K5-SIGTERM-1,C,K5,SIGTERM,ok,0,2,43,43,0,0,20,20,True,True
 published,published-C-K5-SIGTERM-2,C,K5,SIGTERM,provider error,0,1,14,14,0,0,14,14,True,True,False,1,1,0,0,3,none,none
 published,published-C-K5-SIGTERM-3,C,K5,SIGTERM,ok,0,2,43,43,0,0,20,20,True,True,True,2,2,1,2,1,span,span
 published,published-C-K5-SIGTERM-4,C,K5,SIGTERM,ok,0,2,35,35,0,0,20,20,True,True,True,2,2,1,1,1,span,span
+held-out-forwarded,held-out-forwarded-A-1,A,time,SIGKILL,ok,0,1,20,20,0,0,0,0,,,False,2,1,1,1,0,none,none
+held-out-forwarded,held-out-forwarded-A-2,A,time,SIGTERM,ok,0,1,14,14,0,0,0,0,,,True,2,1,1,0,0,none,none
+held-out-forwarded,held-out-forwarded-A-3,A,time,SIGKILL,ok,0,1,20,20,0,0,0,0,,,False,2,1,1,1,0,none,none
+held-out-forwarded,held-out-forwarded-C-1,C,time,SIGKILL,ok,0,1,23,23,0,0,0,0,,,False,2,1,1,1,0,none,none
+held-out-forwarded,held-out-forwarded-C-2,C,time,SIGTERM,ok,0,2,40,40,0,0,21,21,True,True,True,2,2,1,1,2,span,span
+held-out-forwarded,held-out-forwarded-C-3,C,time,SIGKILL,provider error,0,1,12,12,0,0,0,0,,,False,2,1,0,0,3,none,none
+held-out-forwarded,held-out-forwarded-C-3-retry-1,C,time,SIGKILL,provider error,0,1,11,11,0,0,11,11,True,True,False,1,1,0,0,3,none,none
+held-out-forwarded,held-out-forwarded-C-3-retry-2,C,time,SIGKILL,ok,0,1,23,23,0,0,0,0,,,False,2,1,1,1,0,none,none

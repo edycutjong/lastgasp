@@ -57,6 +57,8 @@ Read back through Sentry's API by trace id, next to the envelopes that left the 
 | `published` A | 38 | 998 | 998 | 0 | 0 | 0 | 32 | 4 | 4 |
 | `published` B | 39 | 1257 | 1257 | 0 | 0 | 0 | 32 | 22 | 22 |
 | `published` C | 39 | 1368 | 1368 | 0 | 0 | 0 | 32 | 32 | 32 |
+| `held-out-forwarded` A | 3 | 54 | 54 | 0 | 0 | 0 | 1 | 0 | 0 |
+| `held-out-forwarded` C | 5 | 109 | 109 | 0 | 0 | 0 | 1 | 1 | 1 |
 
 Dead runs whose root span never left: 80 of them sent at least one span, and Sentry's API returned spans for 80 by trace id. How the Agents pages draw such a run is not something the API says.
 
@@ -64,7 +66,7 @@ Dead runs whose root span never left: 80 of them sent at least one span, and Sen
 
 Sentry's prebuilt Agents dashboard counts Agent Runs as spans with `gen_ai.operation.type:agent` and Tool Calls as spans with `gen_ai.operation.type:tool` (read in the dashboard's source, getsentry/sentry at de17df9; not read off a screen). Below, those spans among the ones Sentry's API returned for the runs in which a kill landed, next to the processes that ran and the refunds in the ledger afterwards. In arm C the refund call that is counted can be the restart's replay of a refund already made.
 
-A killed run is an Agent Run for Sentry only if its `invoke_agent` span got out, and that span ends last. Killed runs for which it did: A SIGKILL 0 of 19; A SIGTERM 0 of 19; B SIGKILL 0 of 19; B SIGTERM 0 of 19; C SIGKILL 0 of 19; C SIGTERM 19 of 19. Only a process that can still run code when the signal arrives gets it out, which in this grid means arm C's SIGTERM handler.
+A killed run is an Agent Run for Sentry only if its `invoke_agent` span got out, and that span ends last. Killed runs of batch `published` for which it did: A SIGKILL 0 of 19; A SIGTERM 0 of 19; B SIGKILL 0 of 19; B SIGTERM 0 of 19; C SIGKILL 0 of 19; C SIGTERM 19 of 19. Only a process that can still run code when the signal arrives gets it out, which here means arm C's SIGTERM handler.
 
 | Batch and arm | Landed kills | Killed runs whose `invoke_agent` span is in Sentry | Processes run | Agent runs it can count | Refunds in the ledger | `issue_refund` calls it can count | Spans marked as errors |
 |---|---|---|---|---|---|---|---|
@@ -74,6 +76,10 @@ A killed run is an Agent Run for Sentry only if its `invoke_agent` span got out,
 | `published` B SIGTERM | 19 | 0 | 38 | 19 | 28 | 23 | 0 |
 | `published` C SIGKILL | 19 | 0 | 38 | 19 | 19 | 16 | 0 |
 | `published` C SIGTERM | 19 | 19 | 38 | 38 | 19 | 26 | 27 |
+| `held-out-forwarded` A SIGKILL | 2 | 0 | 4 | 2 | 2 | 2 | 0 |
+| `held-out-forwarded` A SIGTERM | 1 | 0 | 2 | 1 | 1 | 0 | 0 |
+| `held-out-forwarded` C SIGKILL | 2 | 0 | 4 | 2 | 2 | 2 | 0 |
+| `held-out-forwarded` C SIGTERM | 1 | 1 | 2 | 2 | 1 | 1 | 2 |
 
 ## What the Conversations page lists
 
@@ -84,6 +90,8 @@ Read from the endpoint behind Explore > Agents > Conversations (not part of Sent
 | `published` A | 38 | 23 | 23 | 23 | 0 | 23 | 0 | 0 |
 | `published` B | 38 | 38 | 38 | 38 | 0 | 38 | 0 | 0 |
 | `published` C | 38 | 35 | 35 | 0 | 19 | 0 | 32 | 0 |
+| `held-out-forwarded` A | 3 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `held-out-forwarded` C | 3 | 1 | 1 | 0 | 1 | 0 | 1 | 0 |
 
 ## The pilot, and the published runs
 
@@ -99,6 +107,28 @@ The pilot was the same grid, run before there was a Sentry project: nothing in i
 ## Held-out test
 
 The same agent on a second model, `openai/gpt-oss-20b`, its process killed from outside at random moments that were drawn before the runs, after the fix was frozen (tag `fix-frozen`). The same moments and signals for both arms, as fractions of each arm's median run.
+
+Batch `held-out-forwarded`, the first 3 of the 6 drawn moments for each arm:
+
+| Arm | Kills landed | Finished first | Any span arrived | Money moved before the kill | of these, refund or intent in the trace | of these, refunded twice |
+|---|---|---|---|---|---|---|
+| A | 3 | 0 | 0 of 3 | 1 | 0 of 1 | 0 of 1 |
+| C | 3 | 0 | 1 of 3 | 1 | 1 of 1 | 0 of 1 |
+
+| Run | Signal | Second | Landed in | Money moved before the kill | Steps that arrived | Refunds in the ledger at the end |
+|---|---|---|---|---|---|---|
+| A-1 | SIGKILL | 0.701 | model call 2 | no | `none` | 1 |
+| A-2 | SIGTERM | 1.082 | model call 3 | yes | `none` | 1 |
+| A-3 | SIGKILL | 0.409 | model call 1 | no | `none` | 1 |
+| C-1 | SIGKILL | 0.879 | model call 2 | no | `none` | 1 |
+| C-2 | SIGTERM | 1.358 | model call 4 | yes | `chat > lookup_order > chat > intent issue_refund > issue_refund > chat > intent send_receipt > send_receipt > invoke_agent` | 1 |
+| C-3 | SIGKILL | 0.513 | model call 1 (provider error, not counted) | no | `none` | 0 |
+| C-3-retry-1 | SIGKILL | 0.513 |  (provider error, not counted) | no | `chat > invoke_agent` | 0 |
+| C-3-retry-2 | SIGKILL | 0.513 | model call 1 | no | `none` | 1 |
+
+Where only the restart was lost to the provider, the dead run's trace is still good. With those runs, a sign of the refund arrived in: arm A 0 of 1; arm C 1 of 1. A whole run takes about 1.6 s (arm A) and 2.0 s (arm C), less than one 5-second batch, so nothing arriving from arm A is what to expect.
+
+Stopped by the provider before any kill, so without a restart: `C-3-retry-1`.
 
 Batch `held-out`, 6 moments for each arm:
 

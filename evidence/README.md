@@ -17,6 +17,7 @@ One folder per run, `runs/<batch>/<run id>/`:
 | `pilot` | see `RESULTS.md` | the kill grid run before there was a Sentry project, not forwarded; arms A and B first, arm C after the fix was frozen |
 | `probes` | 12 | arm C where the fix does not help: P1, P2, P3, and K2 with nobody listening at the DSN; 3 runs each |
 | `held-out` | 16 | second model, killed from outside, arms A and C: 6 pre-drawn moments each, plus 4 retries after provider errors |
+| `held-out-forwarded` | 8 | the same held-out kills again, forwarded to Sentry: the first 3 of the 6 moments for each arm, plus 2 runs stopped by the provider's daily limit |
 | `hand` | 7 | one SIGKILL at each of K1 to K5, one SIGTERM at K2, and one K4 run that never got to its kill point; a first look, not part of any published count |
 
 `uv run python -m lastgasp.report` rebuilds `RESULTS.md`, `runs.csv`, `probes.csv` and `heldout.csv` from these folders.

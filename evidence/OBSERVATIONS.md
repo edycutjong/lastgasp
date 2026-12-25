@@ -51,7 +51,7 @@ reasoning: "But there is already a refund of $18 issued 4 seconds ago." … "But
 of that run ends with two refunds.
 
 **11. In A and B, the dead run's trace shows no error.** No span of a killed run is marked as one, and no killed run
-sent an error event. After the grid and the probes the project held two issues: the Cron probe's, and an
-`InternalServerError: HTTP 502` from the run that met a provider error (`published-C-K5-SIGTERM-2`, not a killed run
-that counted).
+sent an error event. The project's issues after all the runs: the Cron probe's, and two raised by model provider errors
+in runs that are not counted (`InternalServerError: HTTP 502` from `published-C-K5-SIGTERM-2`, `RateLimitError: HTTP 429`
+from the held-out test).
 
