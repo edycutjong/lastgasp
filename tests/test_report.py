@@ -9,7 +9,7 @@ from lastgasp.run import one_run
 
 def rows(*lists):
     base = {"outcome": "ok", "arm": "A", "kill": "K2", "signal": "SIGKILL"}
-    return [{**base, "steps_arrived": steps} for steps in lists]
+    return [{**base, "steps_arrived": steps, "spans_arrived": 0 if steps == "none" else 2} for steps in lists]
 
 
 @pytest.mark.parametrize(
@@ -23,6 +23,14 @@ def rows(*lists):
 )
 def test_headline_follows_the_rule_in_the_counts(lists, sentence):
     assert report.headline(rows(*lists))[0] == report.HEADLINES[sentence]
+
+
+def test_headline_does_not_say_no_span_when_spans_without_a_step_arrived():
+    found = rows("none", "none", "chat")
+    found[0]["spans_arrived"] = 8  # the client's own platform check: spans, and no agent step
+    assert report.headline(found)[0] == report.HEADLINES["other"]
+    assert "1 of those 2 runs did send spans (8)" in report.headline_note(found)[0]
+    assert report.headline_note(rows("none", "none", "chat")) == []
 
 
 def test_report_is_rebuilt_from_saved_runs(scripted, monkeypatch, capsys):
