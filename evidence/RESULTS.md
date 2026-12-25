@@ -6,9 +6,9 @@ Built by `uv run python -m lastgasp.report` from the saved runs. Do not edit.
 
 That is arm A, killed by SIGKILL right after the money moved (K2). Agent steps that arrived: `none` in 3 of 5 runs; `chat > lookup_order` in 2 of 5 runs.
 
-The rule written before the runs would have picked "Not one span reached Sentry." for the most frequent list, `none`. That is not true: 1 of those 3 runs did send spans (8), from the `openai` client's platform check and HTTP request, and no agent step. So the rule's catch-all sentence is used instead.
+The rule written before the runs would have picked "Not one span reached Sentry." for the most frequent list, `none`. That is not true: 1 of those 3 runs did send spans (8), from the `openai` client's platform check, and no agent step. So the rule's catch-all sentence is used instead.
 
-Every envelope was also sent on to Sentry; the counts here are what a recorder outside the killed process received. The shop, the customer and the money are invented, and the money moves in a SQLite ledger. The model, its tool calls, the SDK, the spans and the kills are real. The test harness kills the process on purpose. Every run is the same ticket. After the kill a new process gets that ticket again, and nothing of the old conversation.
+Every envelope of batch `published` was also sent on to Sentry; the counts here are what a recorder outside the killed process received. The shop, the customer and the money are invented, and the money moves in a SQLite ledger. The model, its tool calls, the SDK, the spans and the kills are real. The test harness kills the process on purpose. Every run is the same ticket. After the kill a new process gets that ticket again, and nothing of the old conversation.
 
 ## Before and after
 
@@ -55,7 +55,7 @@ Read back through Sentry's API by trace id, next to the envelopes that left the 
 | Batch and arm | Runs | Spans that left | Spans in Sentry | Left, not in Sentry | In Sentry, not left | Envelopes Sentry refused | Killed, money moved | of these, refund in what left | of these, refund in Sentry |
 |---|---|---|---|---|---|---|---|---|---|
 | `published` A | 38 | 998 | 998 | 0 | 0 | 0 | 32 | 4 | 4 |
-| `published` B | 39 | 1257 | 1257 | 0 | 0 | 0 | 33 | 23 | 23 |
+| `published` B | 39 | 1257 | 1257 | 0 | 0 | 0 | 32 | 22 | 22 |
 | `published` C | 39 | 1368 | 1368 | 0 | 0 | 0 | 32 | 32 | 32 |
 
 Dead runs whose root span never left: 80 of them sent at least one span, and Sentry's API returned spans for 80 by trace id. How the Agents pages draw such a run is not something the API says.
@@ -79,7 +79,7 @@ A killed run is an Agent Run for Sentry only if its `invoke_agent` span got out,
 
 Read from the endpoint behind Explore > Agents > Conversations (not part of Sentry's documented API), one row of `conversations.csv` for each landed kill. A and B start a new conversation id in each process; C keeps it, so there the dead run and its restart are one conversation and the errors and agent name are those of the two together.
 
-| Batch and arm | Landed kills | Dead run sent an AI span | Listed | of these, dead run on its own | of these, with any error | of these, with no agent name | Dead run sent an intent span | Intent span on the conversation's page |
+| Batch and arm | Landed kills | Dead run sent an AI span | Listed | of these, dead run on its own | of these, with any error | of these, with no agent name | Dead run sent an intent span | Intent span in that page's data |
 |---|---|---|---|---|---|---|---|---|
 | `published` A | 38 | 23 | 23 | 23 | 0 | 23 | 0 | 0 |
 | `published` B | 38 | 38 | 38 | 38 | 0 | 38 | 0 | 0 |
@@ -202,7 +202,7 @@ The restarted process, after a kill at K2 to K5, average per run (n=32, 32, 32):
 - Runs lost to the model provider or the harness: 1 provider error. Another run of the same cell took the place of each.
 - Payments in the landed runs: 149 of $18.00. The right amount is $18.00.
 - Most refunds on one ticket: 2; largest total: $36.00, on an order of $36.00.
-- Killed process, start to kill: median 5.9 s, 1.8 to 22.9 s (n=114). Model calls in it: median 2.5 s, 1.0 to 19.3 s (n=246).
+- Killed process, start to kill: median 5.9 s, 1.8 to 22.8 s (n=114). Model calls in it: median 2.5 s, 1.0 to 19.3 s (n=246).
 
 ## Kill point by kill point
 

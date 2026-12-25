@@ -44,12 +44,14 @@ fields of the reply arrive as the text `"None"` (any run, for example `pilot-A-K
 ## In the published grid (forwarded to Sentry)
 
 The notes above come from the pilot. These are from `published`, whose dead and restarted runs can be opened in Sentry
-by trace id (`compare.csv`). Counts are in `RESULTS.md`.
+by trace id (in each run's `envelopes.jsonl`). Counts are in `RESULTS.md`.
 
-**8. The model can talk itself into the second refund.** `published-A-K3-SIGTERM-2`, in order, in the restart's own
+**10. The model can talk itself into the second refund.** `published-A-K3-SIGTERM-2`, in order, in the restart's own
 reasoning: "But there is already a refund of $18 issued 4 seconds ago." … "But could cause double refund." The ledger
 of that run ends with two refunds.
 
-**9. The dead run looks healthy from the outside.** No span of a killed run is marked as an error in arm A or B, and no
-issue was raised by any of them: the project's only issue after the grid and the probes was the Cron probe's.
+**11. In A and B, the dead run's trace shows no error.** No span of a killed run is marked as one, and no killed run
+sent an error event. After the grid and the probes the project held two issues: the Cron probe's, and an
+`InternalServerError: HTTP 502` from the run that met a provider error (`published-C-K5-SIGTERM-2`, not a killed run
+that counted).
 

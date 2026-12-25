@@ -2,6 +2,8 @@
 
 **My agent refunded a customer, its process was killed, and the Sentry trace never shows the refund.**
 
+Killed inside the refund step with default delivery, that was so in 10 runs of 10.
+
 ![A black sheet of paper torn off halfway over a ledger page. It reads "The trace stopped." The ledger page reads "$18.00. The money didn't."](docs/cover.png)
 
 lastgasp is a small refund agent and a test rig that kills it around every tool call, then puts the trace next to
@@ -12,8 +14,8 @@ A **trace** is the record of one agent run. Each step in it, such as a model cal
 The Sentry SDK sends a span only after that step ends, in batches about every 5 seconds. A killed process takes
 whatever it had not sent with it.
 
-The runs below were sent to a real Sentry project and read back through its API: **3,623 spans left the processes,
-and Sentry returns all 3,623.** The loss happens before Sentry, in the process that dies. The picture is drawn from
+The grid below was sent to a real Sentry project and read back through its API (the second-model and probe runs
+were not): **3,623 spans left the processes, and Sentry returns all 3,623.** The loss happens before Sentry, in the process that dies. The picture is drawn from
 one of those runs, [`published-A-K2-SIGKILL-1`](evidence/runs/published/published-A-K2-SIGKILL-1).
 
 ## The grid
@@ -46,23 +48,24 @@ restarted model still asked for the refund again in 14 of 32 runs.
 Every count, kill point by kill point: [`evidence/RESULTS.md`](evidence/RESULTS.md). What stood out in the
 traces, with run ids: [`evidence/OBSERVATIONS.md`](evidence/OBSERVATIONS.md).
 
-## What Sentry's own pages make of a killed run
+## How Sentry counts a killed run
 
 Read from Sentry's API for the same runs, with the dashboard's filters taken from
 [Sentry's source](https://github.com/getsentry/sentry/blob/de17df9872c9d8aeb1d2996a2413b22355032bb9/static/app/views/insights/pages/agents/utils/query.tsx).
 
 - **It is not an Agent Run.** The dashboard counts runs by the `invoke_agent` span, which ends last. In A and B not
   one of the 76 killed runs has it in Sentry, after either signal. In C the SIGTERM handler gets it out: 19 of 19,
-  marked as errors. After SIGKILL, 0 of 19.
+  marked as errors. After SIGKILL, 0 of 19. The dead trace is still titled `invoke_agent refund-agent`, although no
+  such span arrived.
 - **The refunds do not add up.** For A's 38 killed runs and their restarts the ledger holds 55 refunds. Sentry has 27
   `issue_refund` calls to count.
-- **Conversations shows nothing wrong.** 61 killed runs of A and B sent at least one AI span. Each is listed as a
-  conversation of its own, with 0 errors.
-- **The fix's note is in the trace only.** `intent issue_refund` is not an AI span: it was on none of the
-  conversation pages of the 32 C runs that sent one. Open the trace to see it.
-- **A Cron check-in reports a run that stays dead, not one that is restarted.** Killed and never restarted: an issue,
-  seen 107 s after the kill. Killed and restarted at once: the check-in was marked `timeout`, no issue was opened,
-  and the customer had been refunded twice. One run of each ([`cron.csv`](evidence/cron.csv)).
+- **Conversations counts no error.** 61 killed runs of A and B sent at least one AI span. Each is listed as a
+  conversation of its own, with 0 errors and no agent name.
+- **The fix's note is in the trace only.** `intent issue_refund` is not an AI span: the data behind the
+  conversation page held it for none of the 32 C runs that sent one. Open the trace to see it.
+- **A Cron check-in reported the run that stayed dead, not the one restarted at once** (one run of each,
+  [`cron.csv`](evidence/cron.csv)). Killed and never restarted: an issue, seen 107 s after the kill. Killed and restarted at once: the check-in was marked `timeout`, no issue was opened,
+  and the customer had been refunded twice.
 
 ## The fix
 
@@ -106,17 +109,18 @@ uv run python -m lastgasp.run --arm C --kill K2
 uv run python -m lastgasp.compare scratch --short
 ```
 
-One real run of those commands printed this. These are live model calls, so yours can differ:
+It prints one block for each run, like these two from the published grid
+(`uv run python -m lastgasp.compare published --short`). These are live model calls, so yours can differ:
 
 ```text
-scratch-A-K2-SIGKILL-1  (ok)
+published-A-K2-SIGKILL-1  (ok)
   ended before the process died  chat > lookup_order > chat
   arrived at the recorder        chat > lookup_order
   money moved before the kill    yes
   refund step or note in it      none
   ledger at the end              2 refunds, $36.00
 
-scratch-C-K2-SIGKILL-1  (ok)
+published-C-K2-SIGKILL-1  (ok)
   ended before the process died  chat > lookup_order > chat > intent issue_refund
   arrived at the recorder        chat > lookup_order > chat > intent issue_refund
   money moved before the kill    yes

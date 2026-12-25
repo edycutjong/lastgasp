@@ -105,7 +105,7 @@ def row(run: dict) -> dict:
         "kill_reached": kill is not None,
         "killed_at_s": truth.get("killed_at_s") or "",
         "step_hit": step_hit(truth) if kill and truth.get("killed_at_s") else "",
-        "s_start_to_kill": round(kill["t"] - begin, 2) if kill else "",
+        "s_start_to_kill": round(kill["t"] - begin, 3) if kill else "",
         "s_first_span_to_kill": round(kill["t"] - ended[0]["end_timestamp"], 2) if kill and ended else "",
         "ms_last_chat_to_kill": round((kill["t"] - asked[-1]) * 1000, 1) if kill and asked else "",
         "chat_s": " ".join(f"{e['s']:.1f}" for e in first["events"] if e["kind"] == "request"),

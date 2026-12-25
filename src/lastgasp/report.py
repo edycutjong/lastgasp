@@ -102,7 +102,7 @@ def headline_note(rows: list[dict]) -> list[str]:
     note = (
         f'The rule written before the runs would have picked "{HEADLINES["none"]}" for the most frequent list, '
         f"`none`. That is not true: {len(loud)} of those {len(silent)} runs did send spans ({spans}), from the "
-        "`openai` client's platform check and HTTP request, and no agent step. So the rule's catch-all sentence is "
+        "`openai` client's platform check, and no agent step. So the rule's catch-all sentence is "
         "used instead."
     )
     return [note]
@@ -162,7 +162,8 @@ def section_top(rows: list[dict]) -> list[str]:
     k3 = {a: landed(rows, arm=a, kill="K3", signal="SIGKILL") for a in ARMS}
     seen = "; ".join(f"`{steps}` in {n} of {sum(lists.values())} runs" for steps, n in lists.most_common())
     where = (
-        "Every envelope was also sent on to Sentry; the counts here are what a recorder outside the killed process received."
+        f"Every envelope of batch `{first['batch']}` was also sent on to Sentry; the counts here are what a recorder "
+        "outside the killed process received."
         if sent
         else 'None of these runs was sent to Sentry: "arrived" means received by a recorder on the same machine, '
         "outside the killed process."
@@ -630,7 +631,7 @@ def section_shown() -> list[str]:
             cell = [r for r in rows if r["batch"] == batch and r["arm"] == arm]
             if not cell:
                 continue
-            killed = [r for r in cell if r["kill"] and r["money_moved"] == "True"]
+            killed = [r for r in cell if r["kill"] and r["money_moved"] == "True" and r["outcome"] == "ok"]
             lines.append(
                 [
                     f"`{batch}` {arm}",
@@ -765,7 +766,7 @@ def section_conversations() -> list[str]:
                 "of these, with any error",
                 "of these, with no agent name",
                 "Dead run sent an intent span",
-                "Intent span on the conversation's page",
+                "Intent span in that page's data",
             ],
             lines,
         ),
