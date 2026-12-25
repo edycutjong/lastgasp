@@ -858,11 +858,12 @@ def silent_restarts(rows: list[dict]) -> list[str]:
         len(compare.load(folders[r["run_id"]])["truth"]["attempts"][-1]["after"]["ledger"]) for r in silent
     ]
     restarted = sum(r["case"] == "restart" for r in rows)
-    return [
+    said = (
         f"In {len(silent)} of {restarted} restarted runs Sentry marked the dead attempt's check-in `timeout` and opened "
         f"no issue: the restart's `ok` came first. Refunds in the ledger of those runs, for one ticket each: "
         f"{', '.join(map(str, paid))}."
-    ]
+    )
+    return [said]
 
 
 def new_event(row: dict) -> str:
