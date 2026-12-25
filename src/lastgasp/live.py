@@ -3,8 +3,8 @@
 python -m lastgasp.live --arm A --kill K2     one killed run and its replacement, step by step
 python -m lastgasp.live ledger                the payment ledger of the latest run, for a second terminal
 
-The steps come from the worker's own log, "sent" from the recorder, the money from the ledger. With a SENTRY_DSN
-every envelope also goes on to Sentry; "sent" still means that the recorder has it, and what Sentry answered is in the
+The steps come from the worker's own log, "sent" from the recorder, the money from the ledger. If there is a
+DSN (see config.sentry_dsn) every envelope also goes on to Sentry; "sent" still means that the recorder has it, and what Sentry answered is in the
 run's truth.json. The span around the whole run has no row of its own.
 """
 

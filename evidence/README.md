@@ -45,15 +45,16 @@ longer does that, and the run stays here because the missing receipt is real.
 The video shows two of the nine runs in `runs/demo/`: `A-5` and `C-2`. Each folder also holds what its two terminals
 showed, as asciinema recordings (`left.cast`: `lastgasp.live`, `right.cast`: `lastgasp.live ledger`; `asciinema play
 left.cast` plays one), and `sync.json`, the clock time at which each recording starts. The video draws these recordings
-character by character, and speeds up or pauses them where its label says so; the colours, the font, the text sizes and
-the bars under the terminal are the video's own.
+character by character (without the `^C` that ends `right.cast`), and speeds up or pauses them where its label says so.
+The colours, fonts, text sizes, headings, marks and bars are the video's own, and so is the struck-out $18.00; the words
+under it are the tool's answer in `C-2/ended.jsonl`. The two Sentry pages show runs of batch `published`.
 
 All 6 runs of setup A refunded twice, and in none of them did the killed process's trace show its refund (the second
-refund does show, in the trace of the new process). In 3 of the 6 (`A-3`, `A-4`, `A-6`) not one step had been sent
-before the kill. `A-5` was picked because one batch did get out, as in the trace pictures of the post, and because its
-last answer says "One refund". All 3 runs of setup C refunded once and left the note. `C-2` was picked because its
-second process asks for the refund again, so that the payment key can be seen at work; in `C-1` it did not ask.
-`sentry.csv` compares the nine runs with what Sentry returned: 268 spans left, 268 came back. It was made once with the
-functions of `lastgasp.shown`; no command rewrites it (do not run `lastgasp.shown demo`: it would replace
-`compare.csv`). The `+changes` in the `code` field of each `truth.json` is the live view itself, not committed yet at
-that moment; the agent's code had no changes.
+refund does show, in the trace of the new process). In 3 of the 6 (`A-3`, `A-4`, `A-6`) no model call and no tool call
+had been sent before the kill (`A-6` had sent 8 small subprocess spans). `A-5` was picked because one batch did get out,
+as in the trace pictures of the post, and because its last answer says "One refund". All 3 runs of setup C refunded once
+and left the note. `C-2` was picked because its second process asks for the refund again, so that the payment key can be
+seen at work; in `C-1` it did not ask. `sentry.csv` compares the nine runs with what Sentry returned: 268 spans left,
+268 came back. It was made once with the functions of `lastgasp.shown`; no command rewrites it (do not run
+`lastgasp.shown demo`: it would replace `compare.csv`). The `+changes` in the `code` field of each `truth.json` is the
+live view itself, not committed yet at that moment; the agent's code had no changes.
