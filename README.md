@@ -113,7 +113,16 @@ uv run python -m lastgasp.run --arm C --kill K2
 uv run python -m lastgasp.compare scratch --short
 ```
 
-It prints one block for each run, like these two from the published grid
+To watch a run step by step while it happens, as in the demo video, use two terminals. If it finds a DSN (`SENTRY_DSN`,
+or the file `~/.config/sentry/sentry.env`), the live view also sends the trace to that Sentry project. The second
+terminal shows the last run's payments until the new run starts:
+
+```bash
+uv run python -m lastgasp.live --arm A --kill K2   # the steps, and whether each one was sent
+uv run python -m lastgasp.live ledger              # the payments
+```
+
+`compare` prints one block for each run, like these two from the published grid
 (`uv run python -m lastgasp.compare published --short`). These are live model calls, so yours can differ:
 
 ```text
