@@ -212,4 +212,4 @@ removed from spans, and stack variables and source lines are off. So that one mo
 The saved runs, one folder each, are described in [`evidence/README.md`](evidence/README.md). The agent, ledger,
 recorder, test rig and report are in `src/lastgasp/`; the tests are in `tests/`.
 
-AI tools helped to build and write this project. [MIT licence](LICENSE).
+AI agents wrote the code and the text of this project; a human started it, set up the Sentry account and decides what gets published. [MIT licence](LICENSE).
