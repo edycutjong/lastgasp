@@ -23,9 +23,10 @@ One folder per run, `runs/<batch>/<run id>/`:
 `uv run python -m lastgasp.report` rebuilds `RESULTS.md`, `runs.csv`, `probes.csv` and `heldout.csv` from these folders.
 Four more files are read back from Sentry, so they need the project's DSN and a read token: `compare.csv`
 (`python -m lastgasp.shown`: spans that left next to spans Sentry returns, run by run), `conversations.csv`
-(`python -m lastgasp.views`: how the Conversations list shows each killed run) and `cron.csv` (`python -m lastgasp.cron`) and `issues.csv`
-(`python -m lastgasp.issues`: the project's issues and their event counts).
-`report` turns them into their sections of `RESULTS.md` without any key. No organisation or project name is in them.
+(`python -m lastgasp.views`: how the Conversations list shows each killed run), `cron.csv` (`python -m lastgasp.cron`),
+and `issues.csv` (`python -m lastgasp.issues`: the project's issues and their event counts). `report` turns the first
+three into their sections of `RESULTS.md` without any key. No organisation name is in any of them; the short ids in
+`issues.csv` begin with the project's name.
 
 `price.csv` holds the timings of `python -m lastgasp.price`. `heldout-provider-errors.txt` holds the provider's messages for the held-out
 runs it refused, copied from the workers' error output, account id removed. `OBSERVATIONS.md` is written by hand: what stood out when

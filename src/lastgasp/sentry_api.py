@@ -1,8 +1,8 @@
 """Read back from Sentry what it received. Reading only: every request here is a GET.
 
 The token comes from SENTRY_AUTH_TOKEN (or the same line in ~/.config/sentry/sentry.env) and needs the scopes
-org:read, project:read and event:read. The organisation and the project are taken from the DSN. Neither name is
-written to any file under evidence/.
+org:read, project:read and event:read. The organisation and the project are taken from the DSN. The organisation's
+name is written to no file under evidence/; the short ids in issues.csv begin with the project's.
 """
 
 import json
