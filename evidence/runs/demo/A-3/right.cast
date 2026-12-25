@@ -1,0 +1,7 @@
+{"version": 3, "term": {"cols": 14, "rows": 12, "type": "xterm-256color"}}
+[0.034, "o", "\u001b[2J\u001b[H"]
+[0.326, "o", "\u001b[2J\u001b[?25l\u001b[HPAYMENTS OUT\u001b[K\r\n\u001b[K\r\nnone yet\u001b[K\r\n\u001b[J"]
+[9.507, "o", "\u001b[HPAYMENTS OUT\u001b[K\r\n\u001b[K\r\n\u001b[1;31m$18.00\u001b[0m\u001b[K\r\nrefund 1\u001b[K\r\n\u001b[K\r\ntotal $18.00\u001b[K\r\n\u001b[J"]
+[5.295, "o", "\u001b[HPAYMENTS OUT\u001b[K\r\n\u001b[K\r\n\u001b[1;31m$18.00\u001b[0m\u001b[K\r\nrefund 1\u001b[K\r\n\u001b[K\r\n\u001b[1;31m$18.00\u001b[0m\u001b[K\r\nrefund 2\u001b[K\r\n\u001b[K\r\ntotal $36.00\u001b[K\r\n\u001b[J"]
+[7.893, "o", "^C\u001b[?25h"]
+[0.054, "x", "0"]

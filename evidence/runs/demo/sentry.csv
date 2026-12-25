@@ -1,0 +1,10 @@
+take,run_id,arm,kill,signal,outcome,envelopes_refused,traces,spans_left,spans_shown,left_not_shown,shown_not_left,dead_spans_left,dead_spans_shown,dead_root_left,dead_root_shown,money_moved,processes,agent_runs_counted,ledger_refunds,refund_calls_counted,error_spans,refund_sign_left,refund_sign_shown
+A-1,scratch-A-K2-SIGKILL-1,A,K2,SIGKILL,ok,0,2,31,31,0,0,11,11,False,False,True,2,1,2,1,0,none,none
+A-2,scratch-A-K2-SIGKILL-1,A,K2,SIGKILL,ok,0,2,31,31,0,0,11,11,False,False,True,2,1,2,1,0,none,none
+A-3,scratch-A-K2-SIGKILL-1,A,K2,SIGKILL,ok,0,1,20,20,0,0,0,0,,,True,2,1,2,1,0,none,none
+A-4,scratch-A-K2-SIGKILL-1,A,K2,SIGKILL,ok,0,1,20,20,0,0,0,0,,,True,2,1,2,1,0,none,none
+A-5,scratch-A-K2-SIGKILL-1,A,K2,SIGKILL,ok,0,2,31,31,0,0,11,11,False,False,True,2,1,2,1,0,none,none
+A-6,scratch-A-K2-SIGKILL-1,A,K2,SIGKILL,ok,0,2,28,28,0,0,8,8,False,False,True,2,1,2,1,0,none,none
+C-1,scratch-C-K2-SIGKILL-1,C,K2,SIGKILL,ok,0,2,33,33,0,0,14,14,False,False,True,2,1,1,0,0,note,note
+C-2,scratch-C-K2-SIGKILL-1,C,K2,SIGKILL,ok,0,2,37,37,0,0,14,14,False,False,True,2,1,1,1,0,note,note
+C-3,scratch-C-K2-SIGKILL-1,C,K2,SIGKILL,ok,0,2,37,37,0,0,14,14,False,False,True,2,1,1,1,0,note,note

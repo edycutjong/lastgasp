@@ -18,6 +18,7 @@ One folder per run, `runs/<batch>/<run id>/`:
 | `probes` | 12 | arm C where the fix does not help: P1, P2, P3, and K2 with nobody listening at the DSN; 3 runs each |
 | `held-out` | 16 | second model, killed from outside, arms A and C: 6 pre-drawn moments each, plus 4 retries after provider errors |
 | `held-out-forwarded` | 8 | the same held-out kills again, forwarded to Sentry: the first 3 of the 6 moments for each arm, plus 2 runs stopped by the provider's daily limit |
+| `demo` | 9 | every run recorded for the demo video, shown or not: 6 of setup A, 3 of setup C, all killed at K2 with SIGKILL. Not part of any published count; see below |
 | `hand` | 7 | one SIGKILL at each of K1 to K5, one SIGTERM at K2, and one K4 run that never got to its kill point; a first look, not part of any published count |
 
 `uv run python -m lastgasp.report` rebuilds `RESULTS.md`, `runs.csv`, `probes.csv` and `heldout.csv` from these folders.
@@ -38,3 +39,21 @@ reading the traces, with run ids.
 `hand-A-K4-SIGKILL-1` never reached its kill point: the model finished without sending a receipt. The harness of that
 moment still delivered the ticket a second time, so its second attempt says nothing about restarts. The harness no
 longer does that, and the run stays here because the missing receipt is real.
+
+## The demo video
+
+The video shows two of the nine runs in `runs/demo/`: `A-5` and `C-2`. Each folder also holds what its two terminals
+showed, as asciinema recordings (`left.cast`: `lastgasp.live`, `right.cast`: `lastgasp.live ledger`; `asciinema play
+left.cast` plays one), and `sync.json`, the clock time at which each recording starts. The video draws these recordings
+character by character, and speeds up or pauses them where its label says so; the colours, the font, the text sizes and
+the bars under the terminal are the video's own.
+
+All 6 runs of setup A refunded twice, and in none of them did the killed process's trace show its refund (the second
+refund does show, in the trace of the new process). In 3 of the 6 (`A-3`, `A-4`, `A-6`) not one step had been sent
+before the kill. `A-5` was picked because one batch did get out, as in the trace pictures of the post, and because its
+last answer says "One refund". All 3 runs of setup C refunded once and left the note. `C-2` was picked because its
+second process asks for the refund again, so that the payment key can be seen at work; in `C-1` it did not ask.
+`sentry.csv` compares the nine runs with what Sentry returned: 268 spans left, 268 came back. It was made once with the
+functions of `lastgasp.shown`; no command rewrites it (do not run `lastgasp.shown demo`: it would replace
+`compare.csv`). The `+changes` in the `code` field of each `truth.json` is the live view itself, not committed yet at
+that moment; the agent's code had no changes.
