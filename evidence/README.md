@@ -46,6 +46,8 @@ The video shows two of the nine runs in `runs/demo/`: `A-5` and `C-2`. Each fold
 showed, as asciinema recordings (`left.cast`: `lastgasp.live`, `right.cast`: `lastgasp.live ledger`; `asciinema play
 left.cast` plays one), and `sync.json`, the clock time at which each recording starts. The video draws these recordings
 character by character (without the `^C` that ends `right.cast`), and speeds up or pauses them where its label says so.
+It starts each one partway through the typed command, and it leaves `C-2` before that run's last model call returns, so
+the reply to that customer is in `C-2/left.cast` and not in the video.
 The colours, fonts, text sizes, headings, marks and bars are the video's own, and so is the struck-out $18.00; the words
 under it are the tool's answer in `C-2/ended.jsonl`. The two Sentry pages show runs of batch `published`.
 
