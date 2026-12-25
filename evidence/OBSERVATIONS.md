@@ -43,15 +43,20 @@ fields of the reply arrive as the text `"None"` (any run, for example `pilot-A-K
 
 ## In the published grid (forwarded to Sentry)
 
-The notes above come from the pilot. These are from `published`, whose dead and restarted runs can be opened in Sentry
-by trace id (in each run's `envelopes.jsonl`). Counts are in `RESULTS.md`.
+The notes above come from the pilot. These are from `published`. Where a dead or restarted process sent any span, its
+trace can be opened in Sentry by trace id (in the run's `envelopes.jsonl`). Counts are in `RESULTS.md`.
 
 **10. The model can talk itself into the second refund.** `published-A-K3-SIGTERM-2`, in order, in the restart's own
 reasoning: "But there is already a refund of $18 issued 4 seconds ago." … "But could cause double refund." The ledger
 of that run ends with two refunds.
 
 **11. In A and B, the dead run's trace shows no error.** No span of a killed run is marked as one, and no killed run
-sent an error event. The project's issues after all the runs: the Cron probe's, and two raised by model provider errors
-in runs that are not counted (`InternalServerError: HTTP 502` from `published-C-K5-SIGTERM-2`, `RateLimitError: HTTP 429`
-from the held-out test).
+sent an error event. [`issues.csv`](issues.csv) lists every issue of the project after all the runs: the Cron probe's,
+and two raised by model provider errors in runs that are not counted (`InternalServerError: HTTP 502` from
+`published-C-K5-SIGTERM-2`, `RateLimitError: HTTP 429` from the held-out test).
+
+**12. A dead trace takes the name of a span Sentry never got.** The web app titles these three traces
+`invoke_agent refund-agent` (opened 25 Dec): `ab1b4c6fe9e94b7485b215f1dcd1a8c5` (`published-A-K2-SIGKILL-1`),
+`73706c2e504344289a789169a41f4a6c` (B) and `94a89c5df8c34dcea86995fc0f279bcf` (C). The killed process sent no
+`invoke_agent` span in any of the three. The spans that did arrive carry that name as their segment name.
 

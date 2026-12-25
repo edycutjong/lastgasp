@@ -2,7 +2,8 @@
 
 **My agent refunded a customer, its process was killed, and the Sentry trace never shows the refund.**
 
-Killed inside the refund step with default delivery, that was so in 10 runs of 10.
+Killed inside the refund step with default delivery, that was so in 10 runs of 10
+(`nvidia/nemotron-3.5-lightning:free`, `sentry-sdk` 3.1.0).
 
 ![A black sheet of paper torn off halfway over a ledger page. It reads "The trace stopped." The ledger page reads "$18.00. The money didn't."](docs/cover.png)
 
@@ -57,18 +58,18 @@ Read from Sentry's API for the same runs, with the dashboard's filters taken fro
 
 - **It is not an Agent Run.** The dashboard counts runs by the `invoke_agent` span, which ends last. In A and B not
   one of the 76 killed runs has it in Sentry, after either signal. In C the SIGTERM handler gets it out: 19 of 19,
-  marked as errors. After SIGKILL, 0 of 19. The dead trace is still titled `invoke_agent refund-agent`, although no
-  such span arrived.
+  marked as errors. After SIGKILL, 0 of 19. The spans that did arrive still name their trace
+  `invoke_agent refund-agent`, and the dead traces we opened in the web app are titled that way.
 - **The refunds do not add up.** For A's 38 killed runs and their restarts the ledger holds 55 refunds. Sentry has 27
   `issue_refund` calls to count.
-- **Conversations counts no error.** 61 killed runs of A and B sent at least one AI span. Each is listed as a
-  conversation of its own, with 0 errors and no agent name.
+- **Conversations counts no error for A or B.** 61 of their killed runs sent at least one AI span. Each is listed as
+  a conversation of its own, with 0 errors and no agent name.
 - **The fix's note is in the trace only.** `intent issue_refund` is not an AI span: the data behind the
   conversation page held it for none of the 32 C runs that sent one. Open the trace to see it.
 - **A Cron check-in reported the run that stayed dead, not the one restarted at once** (two runs of each,
-  [`cron.csv`](evidence/cron.csv)). Killed and never restarted: an issue both times, seen 107 s and 108 s after the
-  kill. Killed and restarted at once: the check-in was marked `timeout`, no issue was opened, and the customer had
-  been refunded twice, both times.
+  [`cron.csv`](evidence/cron.csv)). Killed and never restarted: an issue event both times, seen 107 s and 108 s
+  after the kill (the first opened the monitor's issue, the second joined it). Killed and restarted at once: the
+  check-in was marked `timeout`, no issue event followed, and the customer had been refunded twice, both times.
 
 ## The fix
 
@@ -169,7 +170,7 @@ each span to disk the moment it ends. Ended spans, arrived spans and the ledger 
 `run` and `grid` take `--forward`, which also passes everything on to the Sentry project in `SENTRY_DSN` (its
 address); the published grid ran that way. With a read token in `SENTRY_AUTH_TOKEN` (`org:read`, `project:read`,
 `event:read`), `lastgasp.shown` compares what left with what Sentry returns, `lastgasp.views` reads the
-Conversations list, and `lastgasp.cron` runs the dead-run alert probe.
+Conversations list, `lastgasp.issues` lists the project's issues, and `lastgasp.cron` runs the dead-run alert probe.
 
 ## What is real and what is invented
 

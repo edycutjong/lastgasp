@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 from conftest import API_KEY
 
-from lastgasp import check, compare, config, cron, report, run, sentry_api, shown, views
+from lastgasp import check, compare, config, cron, issues, report, run, sentry_api, shown, views
 from lastgasp.recorder import Recorder, scan
 
 
@@ -254,3 +254,30 @@ def test_conversation_rows_say_how_the_dead_run_is_listed(scripted, options):
     assert (row["intents_sent"], row["intents_on_page"]) == (1, 0)
     plumbing = [{"attributes": {"sentry.op": "subprocess", "gen_ai.conversation.id": "x"}}]
     assert views.conversation_of(plumbing) is None
+
+
+def test_issue_rows_keep_no_link_and_no_provider_error_body():
+    listed = {
+        "shortId": "P-2",
+        "issueCategory": "error",
+        "level": "error",
+        "title": "InternalServerError: Error code: 502 - {'error': {'message': 'upstream'}}",
+        "count": "1",
+        "status": "unresolved",
+        "firstSeen": "2026-12-25T00:17:31Z",
+        "lastSeen": "2026-12-25T00:17:31Z",
+        "permalink": "https://the-organisation.sentry.io/issues/1/",
+    }
+
+    class OneIssueOverTwoPages:
+        organisation, project = "1", "2"
+
+        def get(self, path, params):
+            assert path == "/projects/1/2/issues/"
+            assert ("query", "") in params  # resolved issues are listed too
+            return ([listed], None) if ("cursor", "next") in params else ([], "next")
+
+    rows = [issues.row_of(issue) for issue in issues.every_issue(OneIssueOverTwoPages())]
+
+    assert [(r["title"], r["events"]) for r in rows] == [("InternalServerError: Error code: 502", 1)]
+    assert "sentry.io" not in str(rows)

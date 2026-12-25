@@ -193,7 +193,7 @@ A Sentry Cron check-in around the run: `in_progress` before the first model call
 | `cron-dead-2` | killed inside the refund, never restarted | in_progress | timeout | 1 → 2 | 108 |
 | `cron-ok-2` | not killed | in_progress ok | ok | 2 → 2 | no new event |
 
-In 2 of 2 restarted runs Sentry marked the dead attempt's check-in `timeout` and opened no issue: the restart's `ok` came first. Refunds in the ledger of those runs, for one ticket each: 2, 2.
+In 2 of 2 restarted runs Sentry marked the dead attempt's check-in `timeout` and added no issue event: the restart's `ok` came first. Refunds in the ledger of those runs, for one ticket each: 2, 2.
 
 ## What each part of the fix did
 

@@ -859,8 +859,8 @@ def silent_restarts(rows: list[dict]) -> list[str]:
     ]
     restarted = sum(r["case"] == "restart" for r in rows)
     said = (
-        f"In {len(silent)} of {restarted} restarted runs Sentry marked the dead attempt's check-in `timeout` and opened "
-        f"no issue: the restart's `ok` came first. Refunds in the ledger of those runs, for one ticket each: "
+        f"In {len(silent)} of {restarted} restarted runs Sentry marked the dead attempt's check-in `timeout` and added "
+        f"no issue event: the restart's `ok` came first. Refunds in the ledger of those runs, for one ticket each: "
         f"{', '.join(map(str, paid))}."
     )
     return [said]

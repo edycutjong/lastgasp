@@ -1,0 +1,4 @@
+short_id,category,level,title,events,status,first_seen,last_seen
+AGENT-TRACING-1,outage,error,Cron failure: lastgasp-run,2,resolved,2026-12-25T00:12:00Z,2026-12-25T01:28:00Z
+AGENT-TRACING-2,error,error,InternalServerError: HTTP 502,1,unresolved,2026-12-25T00:17:31.714047Z,2026-12-25T00:17:31.714047Z
+AGENT-TRACING-3,error,error,RateLimitError: HTTP 429,2,unresolved,2026-12-25T01:58:04.826933Z,2026-12-25T01:59:06.791392Z
