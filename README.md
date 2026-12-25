@@ -63,9 +63,10 @@ Read from Sentry's API for the same runs, with the dashboard's filters taken fro
   conversation of its own, with 0 errors and no agent name.
 - **The fix's note is in the trace only.** `intent issue_refund` is not an AI span: the data behind the
   conversation page held it for none of the 32 C runs that sent one. Open the trace to see it.
-- **A Cron check-in reported the run that stayed dead, not the one restarted at once** (one run of each,
-  [`cron.csv`](evidence/cron.csv)). Killed and never restarted: an issue, seen 107 s after the kill. Killed and restarted at once: the check-in was marked `timeout`, no issue was opened,
-  and the customer had been refunded twice.
+- **A Cron check-in reported the run that stayed dead, not the one restarted at once** (two runs of each,
+  [`cron.csv`](evidence/cron.csv)). Killed and never restarted: an issue both times, seen 107 s and 108 s after the
+  kill. Killed and restarted at once: the check-in was marked `timeout`, no issue was opened, and the customer had
+  been refunded twice, both times.
 
 ## The fix
 

@@ -1,0 +1,148 @@
+{
+ "run_id": "cron-ok-2",
+ "batch": "cron",
+ "arm": "A",
+ "kill": null,
+ "signal": null,
+ "platform": "macOS-27.2.1-arm64-arm-64bit",
+ "refused": false,
+ "killed_at_s": null,
+ "model": "nvidia/nemotron-3.5-lightning:free",
+ "provider": "openrouter",
+ "sentry_sdk": "3.1.0",
+ "openai": "3.76.1",
+ "code": "9a7ba276b8",
+ "forwarded": [
+  {
+   "status": 200,
+   "ms": 68
+  },
+  {
+   "status": 200,
+   "ms": 58
+  },
+  {
+   "status": 200,
+   "ms": 76
+  },
+  {
+   "status": 200,
+   "ms": 74
+  },
+  {
+   "status": 200,
+   "ms": 68
+  }
+ ],
+ "attempts": [
+  {
+   "attempt": 1,
+   "started": 1798162202.128767,
+   "exit": 0,
+   "events": [
+    {
+     "t": 1798162202.899204,
+     "kind": "flush",
+     "after": "check-in",
+     "ms": 4.51
+    },
+    {
+     "t": 1798162202.89924,
+     "kind": "start",
+     "pid": 49482,
+     "model": "nvidia/nemotron-3.5-lightning:free"
+    },
+    {
+     "t": 1798162216.6087282,
+     "kind": "request",
+     "ok": true,
+     "s": 13.709,
+     "finish": "tool_calls"
+    },
+    {
+     "t": 1798162216.608769,
+     "kind": "tool",
+     "name": "lookup_order",
+     "arguments": {
+      "order_id": "A17"
+     }
+    },
+    {
+     "t": 1798162218.9528189,
+     "kind": "request",
+     "ok": true,
+     "s": 2.344,
+     "finish": "tool_calls"
+    },
+    {
+     "t": 1798162218.952855,
+     "kind": "tool",
+     "name": "issue_refund",
+     "arguments": {
+      "order_id": "A17",
+      "amount": 18,
+      "reason": "item arrived broken"
+     }
+    },
+    {
+     "t": 1798162220.156641,
+     "kind": "request",
+     "ok": true,
+     "s": 1.202,
+     "finish": "tool_calls"
+    },
+    {
+     "t": 1798162220.156667,
+     "kind": "tool",
+     "name": "send_receipt",
+     "arguments": {
+      "order_id": "A17",
+      "amount": 18
+     }
+    },
+    {
+     "t": 1798162221.484898,
+     "kind": "request",
+     "ok": true,
+     "s": 1.327,
+     "finish": "stop"
+    },
+    {
+     "t": 1798162221.4850838,
+     "kind": "finish",
+     "answered": true,
+     "answer": "Your refund of $18 for the broken mug has been processed and a receipt has been emailed to you."
+    }
+   ],
+   "after": {
+    "ledger": [
+     {
+      "id": 1,
+      "order_id": "A17",
+      "amount_cents": 1800,
+      "reason": "item arrived broken",
+      "at": 1798162218.952981,
+      "key": null
+     }
+    ],
+    "outbox": [
+     {
+      "id": 1,
+      "order_id": "A17",
+      "amount_cents": 1800,
+      "at": 1798162220.156802,
+      "key": null
+     }
+    ],
+    "order_refunds": [
+     {
+      "refund_id": "rf_1",
+      "amount": 18.0,
+      "reason": "item arrived broken",
+      "at": 1798162218.953724
+     }
+    ]
+   }
+  }
+ ]
+}

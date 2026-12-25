@@ -843,18 +843,26 @@ def what_happened(row: dict) -> str:
 
 
 def silent_restarts(rows: list[dict]) -> list[str]:
-    """Restarted probe runs whose dead attempt timed out and yet raised nothing, with what their ledger holds."""
-    said = []
-    for row in rows:
-        hidden = row["case"] == "restart" and row["check_ins_in_sentry"].split()[:1] == ["timeout"]
-        if hidden and new_event(row) == "no new event":
-            folder = next(f for f in compare.runs("cron") if f.name == row["run_id"])
-            paid = len(compare.load(folder)["truth"]["attempts"][-1]["after"]["ledger"])
-            said.append(
-                f"In `{row['run_id']}` Sentry marked the dead attempt's check-in `timeout` and opened no issue: the "
-                f"restart's `ok` came first. That ledger holds {paid} refund{'s' if paid != 1 else ''} for the one ticket."
-            )
-    return said
+    """Says when a restarted probe's dead attempt timed out and yet raised nothing, with what the ledger holds."""
+    silent = [
+        r
+        for r in rows
+        if r["case"] == "restart"
+        and r["check_ins_in_sentry"].split()[:1] == ["timeout"]
+        and new_event(r) == "no new event"
+    ]
+    if not silent:
+        return []
+    folders = {f.name: f for f in compare.runs("cron")}
+    paid = [
+        len(compare.load(folders[r["run_id"]])["truth"]["attempts"][-1]["after"]["ledger"]) for r in silent
+    ]
+    restarted = sum(r["case"] == "restart" for r in rows)
+    return [
+        f"In {len(silent)} of {restarted} restarted runs Sentry marked the dead attempt's check-in `timeout` and opened "
+        f"no issue: the restart's `ok` came first. Refunds in the ledger of those runs, for one ticket each: "
+        f"{', '.join(map(str, paid))}."
+    ]
 
 
 def new_event(row: dict) -> str:

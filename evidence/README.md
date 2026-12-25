@@ -11,7 +11,7 @@ One folder per run, `runs/<batch>/<run id>/`:
 | Batch | Runs | What it is |
 |---|---|---|
 | `published` | 116 | **the published grid**: the same kill grid with every envelope also forwarded to a real Sentry project, all arms mixed. 114 landed kills, 1 run that never reached its kill point, 1 provider error |
-| `cron` | 3 | the dead-run alert probe (arm A in a Sentry Cron check-in): restarted, never restarted, not killed |
+| `cron` | 6 | the dead-run alert probe (arm A in a Sentry Cron check-in): restarted, never restarted, not killed; 2 runs each |
 | `clean` | 8 | nobody kills the worker, main model: 5 of arm A, 3 of arm C |
 | `clean-held-out` | 6 | the same on the second model: 3 of each arm; their median lengths time the held-out kills |
 | `pilot` | see `RESULTS.md` | the kill grid run before there was a Sentry project, not forwarded; arms A and B first, arm C after the fix was frozen |
