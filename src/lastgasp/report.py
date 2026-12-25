@@ -500,6 +500,14 @@ def intents(rows: list[dict]) -> str:
     return f" ({only} intent only)" if only else ""
 
 
+def moments_of(batch: str, rows: list[dict]) -> str:
+    """How many of the drawn moments a batch ran, read from the run names (`<batch>-<arm>-<moment>[-retry-n]`)."""
+    ran = len({r["run_id"].removeprefix(f"{batch}-").split("-")[1] for r in rows})
+    if ran == heldout.KILLS:
+        return f"{ran} moments for each arm"
+    return f"the first {ran} of the {heldout.KILLS} drawn moments for each arm"
+
+
 def section_held_out(batches: dict[str, list[dict]]) -> list[str]:
     parts = [
         "## Held-out test",
@@ -528,7 +536,7 @@ def section_held_out(batches: dict[str, list[dict]]) -> list[str]:
             )
         header = ["Arm", "Kills landed", "Finished first", "Any span arrived", "Money moved before the kill"]
         parts += [
-            f"Batch `{batch}`, {heldout.KILLS} moments for each arm:",
+            f"Batch `{batch}`, {moments_of(batch, rows)}:",
             table([*header, "of these, refund or intent in the trace", "of these, refunded twice"], lines),
             table(
                 [
@@ -638,6 +646,44 @@ def section_shown() -> list[str]:
         (
             f"Dead runs whose root span never left: {len(rootless)} of them sent at least one span, and Sentry's API "
             f"returned spans for {found} by trace id. How the Agents pages draw such a run is not something the API says."
+        ),
+    ]
+
+
+def section_counts() -> list[str]:
+    """What Sentry's Agents pages have to count from, next to what happened, for the landed kills."""
+    rows = [r for r in saved_csv("compare.csv") if r["kill"] and r["outcome"] == "ok"]
+    if not rows or "agent_runs_counted" not in rows[0]:
+        return []
+    columns = ["processes", "agent_runs_counted", "ledger_refunds", "refund_calls_counted", "error_spans"]
+    lines = []
+    for batch in {r["batch"]: None for r in rows}:
+        for arm in ARMS:
+            cell = [r for r in rows if r["batch"] == batch and r["arm"] == arm]
+            if cell:
+                totals = [sum(int(r[c]) for r in cell) for c in columns]
+                lines.append([f"`{batch}` {arm}", len(cell), *totals])
+    return [
+        "## What Sentry's Agents pages can count",
+        (
+            "Sentry's prebuilt Agents dashboard counts Agent Runs as spans with `gen_ai.operation.type:agent` and "
+            "Tool Calls as spans with `gen_ai.operation.type:tool` (read in the dashboard's source, "
+            "getsentry/sentry at de17df9; not read off a screen). Below, those spans among the ones Sentry's API "
+            "returned for the runs in which a kill landed, next to the processes that ran and the refunds in the "
+            "ledger afterwards. In arm C the refund call that is counted can be the restart's replay of a "
+            "refund already made."
+        ),
+        table(
+            [
+                "Batch and arm",
+                "Landed kills",
+                "Processes run",
+                "Agent runs it can count",
+                "Refunds in the ledger",
+                "`issue_refund` calls it can count",
+                "Spans marked as errors",
+            ],
+            lines,
         ),
     ]
 
@@ -776,7 +822,7 @@ def main() -> int:
     write_csv("probes.csv", probes)
     write_csv("heldout.csv", [r for found in held_out.values() for r in found] + load_rows(heldout.CLEAN))
     parts = ["# Results", "Built by `uv run python -m lastgasp.report` from the saved runs. Do not edit."]
-    parts += section_top(rows) + section_shown() + section_pilot(grids)
+    parts += section_top(rows) + section_shown() + section_counts() + section_pilot(grids)
     parts += section_held_out(held_out) if held_out else []
     parts += section_probes(probes, rows) + section_cron() + section_parts(rows) + section_price(rows, clean)
     parts += section_seen(rows) + section_details(rows)

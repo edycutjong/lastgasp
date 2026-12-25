@@ -48,3 +48,16 @@ def test_a_moment_the_provider_failed_is_tried_again_under_a_new_name(scripted, 
         scripted.fail_at = None
         one_run(recorder, "h1-retry-1", options(kill=FROM_OUTSIDE, at_s=30))
     assert heldout.next_try("test", "h1") is None
+
+
+def test_stopping_early_runs_the_first_moments_of_both_arms(monkeypatch):
+    ran = []
+    monkeypatch.setattr(heldout, "median_length", lambda _arm: 2.0)
+    monkeypatch.setattr(heldout, "next_try", lambda _batch, run_id: None if run_id in ran else run_id)
+    monkeypatch.setattr(heldout, "one_run", lambda _recorder, name, _options: ran.append(name) or {})
+    monkeypatch.setattr(heldout.compare, "outcome", lambda _truth: "ok")
+    monkeypatch.setattr(heldout, "summary", lambda _truth: "")
+    monkeypatch.setattr(heldout.time, "sleep", lambda _s: None)
+    monkeypatch.setattr("sys.argv", ["heldout", "--moments", "2"])
+    assert heldout.main() == 0
+    assert ran == ["held-out-A-1", "held-out-C-1", "held-out-A-2", "held-out-C-2"]

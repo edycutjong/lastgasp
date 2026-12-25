@@ -2,6 +2,7 @@
 
 python -m lastgasp.heldout --clean             arm C: three clean runs (arm A's are saved), for the median run length
 python -m lastgasp.heldout --batch held-out    the kills; the same six moments and signals for both arms
+python -m lastgasp.heldout --moments 3 …      only the first three of them, when the daily quota will not cover six
 
 Run it only after the tag `fix-frozen`. The moments are fractions of each arm's own median run length, drawn once
 from a fixed seed. A run that ends before its moment comes is kept and counted, not repeated. A run that the model
@@ -62,6 +63,9 @@ def main() -> int:
     parser.add_argument("--clean", action="store_true")
     parser.add_argument("--batch", default="held-out")
     parser.add_argument("--forward", action="store_true", help="also send every envelope to the real DSN")
+    parser.add_argument(
+        "--moments", type=int, default=KILLS, help="stop after the first N of the six moments"
+    )
     options = parser.parse_args()
     upstream = config.sentry_dsn() if options.forward else None
     if options.forward and not upstream:
@@ -83,7 +87,7 @@ def main() -> int:
                     "at_s": round(fraction * medians[arm], 3),
                 },
             )
-            for number, fraction, signal in plan()
+            for number, fraction, signal in plan()[: options.moments]
             for arm in ARMS
         ]
     errors = 0

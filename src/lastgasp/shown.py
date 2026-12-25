@@ -19,12 +19,13 @@ from .recorder import read_items
 from .report import write_csv
 from .sentry_api import Api
 
-FIELDS = ["id", "trace", "span.op", "span.description", "timestamp"]
+FIELDS = ["id", "trace", "span.op", "span.description", "timestamp", "span.status", "gen_ai.operation.type"]
 TRACES_PER_QUERY = 5  # about fifty spans: one page
 SETTLE_AFTER_SEND_S = 300
 BETWEEN_READS_S = 60
 MAX_READS = 12
 SIDE_EFFECT = "issue_refund"
+ERROR_STATUSES = ("error", "internal_error")  # what the dashboard's Tool Errors widget filters on
 
 
 def forwarded_runs(batches: list[str]) -> list[dict]:
@@ -41,6 +42,13 @@ def names_refund(op: str | None, name: str | None) -> str | None:
 
 def sign(found: set) -> str:
     return "span" if "span" in found else "note" if "note" in found else "none"
+
+
+def counted(shown: list[dict], kind: str, name: str | None = None) -> int:
+    """Spans Sentry's Agents pages would count: they select on `gen_ai.operation.type`, not on the span's name."""
+    return sum(
+        r.get("gen_ai.operation.type") == kind and name in (None, r["span.description"]) for r in shown
+    )
 
 
 def compare_run(run: dict, shown_by_trace: dict[str, list[dict]]) -> dict:
@@ -70,6 +78,11 @@ def compare_run(run: dict, shown_by_trace: dict[str, list[dict]]) -> dict:
         else "",
         "dead_root_shown": any(r["span.op"] == "gen_ai.invoke_agent" for r in dead_shown) if dead else "",
         "money_moved": bool(truth["attempts"][0]["after"]["ledger"]),
+        "processes": len(truth["attempts"]),
+        "agent_runs_counted": counted(list(shown.values()), "agent"),
+        "ledger_refunds": len(truth["attempts"][-1]["after"]["ledger"]),
+        "refund_calls_counted": counted(list(shown.values()), "tool", f"execute_tool {SIDE_EFFECT}"),
+        "error_spans": sum(r.get("span.status") in ERROR_STATUSES for r in shown.values()),
         "refund_sign_left": sign(
             {
                 names_refund(s["attributes"].get("sentry.op"), s["name"])

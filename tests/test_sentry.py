@@ -37,15 +37,7 @@ def test_comparison_counts_what_sentry_does_not_show(scripted, options):
         run.one_run(recorder, "test-C-K2-1", options(arm="C", kill="K2"))
     found = compare.load(run.evidence_folder("test", "test-C-K2-1"))
     found["truth"]["forwarded"] = [{"status": 200, "ms": 1}]
-    rows = [
-        {
-            "id": s["span_id"],
-            "trace": s["trace_id"],
-            "span.op": s["attributes"].get("sentry.op"),
-            "span.description": s["name"],
-        }
-        for s in found["arrived"]
-    ]
+    rows = [as_sentry_row(s) for s in found["arrived"]]
     by_trace = {}
     for row in rows:
         by_trace.setdefault(row["trace"], []).append(row)
@@ -54,6 +46,9 @@ def test_comparison_counts_what_sentry_does_not_show(scripted, options):
     assert (same["left_not_shown"], same["shown_not_left"]) == (0, 0)
     assert same["refund_sign_left"] == same["refund_sign_shown"] == "note"
     assert same["dead_root_shown"] is False
+    # two processes and one agent run to count: the dead one's invoke_agent span never left
+    assert (same["processes"], same["agent_runs_counted"]) == (2, 1)
+    assert same["ledger_refunds"] == same["refund_calls_counted"] == 1  # the call counted is the replay
 
     without_note = {
         t: [r for r in found_ if r["span.op"] != "lastgasp.intent"] for t, found_ in by_trace.items()
@@ -171,20 +166,24 @@ def test_the_probe_command_runs_forwards_and_saves_its_row(scripted, monkeypatch
     assert "The dead-run alert" in "\n".join(report.section_cron())
 
 
+def as_sentry_row(span: dict) -> dict:
+    """One saved span as Sentry's API would return it, with the operation type Sentry derives from the name."""
+    kinds = {"invoke_agent": "agent", "execute_tool": "tool", "chat": "ai_client"}
+    return {
+        "id": span["span_id"],
+        "trace": span["trace_id"],
+        "span.op": span["attributes"].get("sentry.op"),
+        "span.description": span["name"],
+        "span.status": "ok",
+        "gen_ai.operation.type": kinds.get(span["attributes"].get("gen_ai.operation.name")),
+    }
+
+
 class StandInSpans:
     """Returns for each trace what the saved envelopes hold, as Sentry would if it lost nothing."""
 
     def __init__(self, runs: list[dict]):
-        self.rows = [
-            {
-                "id": s["span_id"],
-                "trace": s["trace_id"],
-                "span.op": s["attributes"].get("sentry.op"),
-                "span.description": s["name"],
-            }
-            for found in runs
-            for s in found["arrived"]
-        ]
+        self.rows = [as_sentry_row(s) for found in runs for s in found["arrived"]]
 
     def spans(self, traces, _fields):
         return [dict(row) for row in self.rows if row["trace"] in traces]
