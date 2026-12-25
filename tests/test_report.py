@@ -45,6 +45,7 @@ def test_report_is_rebuilt_from_saved_runs(scripted, monkeypatch, capsys):
     assert "| **No refund step or note** | **1 of 1** | **1 of 1** | **0 of 1** |" in text
     assert "| ... and not even the model's request for one | 1 of 1 | 0 of 1 | 0 of 1 |" in text
     assert "None of these runs was sent to Sentry" in text and "The Sentry trace" not in text
+    assert "from the 3 restarted processes of batch `pilot`" in text
     report.main()
     assert (config.EVIDENCE / "RESULTS.md").read_text() == text
     assert len((config.EVIDENCE / "runs.csv").read_text().splitlines()) == 4

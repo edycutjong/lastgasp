@@ -60,3 +60,16 @@ and two raised by model provider errors in runs that are not counted (`InternalS
 `73706c2e504344289a789169a41f4a6c` (B) and `94a89c5df8c34dcea86995fc0f279bcf` (C). The killed process sent no
 `invoke_agent` span in any of the three. The spans that did arrive carry that name as their segment name.
 
+**13. In Sentry's traces table, the dead run with the lost refund looks like the healthy ones.** The AI Agents Overview lists the
+three K2 SIGTERM runs numbered 5 one after another (opened 25 Dec). What each row says, and what the ledger said:
+
+| Trace | Run and process | Errors | LLM calls | Tool calls | Refunds in the ledger when that process ended |
+|---|---|---|---|---|---|
+| `8f0dedb6` | `published-C-K2-SIGTERM-5`, restart | 0 | 4 | 3 | 1 |
+| `cf743b82` | `published-C-K2-SIGTERM-5`, killed | 2 | 2 | 2 | 1 |
+| `3d787e35` | `published-A-K2-SIGTERM-5`, restart | 0 | 4 | 3 | 2 |
+| `27e6474b` | `published-A-K2-SIGTERM-5`, killed | 0 | 1 | 1 | 1 |
+| `ae86c484` | `published-B-K2-SIGTERM-5`, restart | 0 | 4 | 3 | 2 |
+
+The killed A process had made two model calls and two tool calls. The one sign on its row is the name: `invoke_agent refund-agent` as
+plain text, where a run whose `invoke_agent` span arrived shows a `refund-agent` label.

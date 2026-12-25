@@ -227,6 +227,20 @@ The restarted process, after a kill at K2 to K5, average per run (n=32, 32, 32):
 | tokens in | 2907 | 2836 | 2898 |
 | tokens out | 538 | 504 | 581 |
 
+## How a whole run performs
+
+From the spans that reached the recorder from the 114 restarted processes of batch `published`. Nobody kills a restart, so these are whole runs.
+
+| One whole run |  |
+|---|---|
+| Seconds, start to answer | median 10.5, 5.9 to 56.3 (n=114) |
+| Seconds for one model call | median 2.3, 1.0 to 48.4 (n=400) |
+| Share of the time spent waiting for the model | 99.9% |
+| Tokens in | median 3085.0, 1245.0 to 4167.0 (n=114) |
+| Tokens out | median 492.5, 297.0 to 886.0 (n=114) |
+| Output tokens that are the model's reasoning, all runs | 45835 of 59291 (77%) |
+| Cost | $0: free models only |
+
 ## Other things in batch `published`
 
 - Customers refunded twice: 35. The last reply named $18 in 35 of 35, and $36 or a second refund in 0 of 35.

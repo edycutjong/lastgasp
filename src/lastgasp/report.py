@@ -518,6 +518,53 @@ def section_price(rows: list[dict], clean: list[dict]) -> list[str]:
     ]
 
 
+def section_performance(batch: str) -> list[str]:
+    """Latency and tokens of a whole run, from the spans of the restarted processes: nobody kills those."""
+    total, waiting, usage, chats = [], [], Counter(), []
+    per_run: dict[str, list[int]] = {"input": [], "output": []}
+    for folder in compare.runs(batch):
+        run = compare.load(folder)
+        if compare.outcome(run["truth"]) != "ok":
+            continue
+        spans = compare.of_attempt(run["arrived"], 2)
+        calls = [s for s in spans if compare.step(s) == "chat"]
+        total += [seconds(s) for s in spans if compare.step(s) == "invoke_agent"]
+        waiting.append(sum(map(seconds, calls)))
+        chats += map(seconds, calls)
+        for kind, name in (("input", "input_tokens"), ("output", "output_tokens")):
+            per_run[kind].append(sum(s["attributes"][f"gen_ai.usage.{name}"] for s in calls))
+            usage[kind] += per_run[kind][-1]
+        usage["thinking"] += sum(
+            s["attributes"].get("gen_ai.usage.reasoning.output_tokens", 0) for s in calls
+        )
+    if not total:
+        return []
+    return [
+        "## How a whole run performs",
+        f"From the spans that reached the recorder from the {len(total)} restarted processes of batch `{batch}`. "
+        + "Nobody kills a restart, so these are whole runs.",
+        table(
+            ["One whole run", ""],
+            [
+                ["Seconds, start to answer", spread(total)],
+                ["Seconds for one model call", spread(chats)],
+                ["Share of the time spent waiting for the model", f"{100 * sum(waiting) / sum(total):.1f}%"],
+                ["Tokens in", spread(per_run["input"])],
+                ["Tokens out", spread(per_run["output"])],
+                [
+                    "Output tokens that are the model's reasoning, all runs",
+                    f"{usage['thinking']} of {usage['output']} ({100 * usage['thinking'] / usage['output']:.0f}%)",
+                ],
+                ["Cost", "$0: free models only"],
+            ],
+        ),
+    ]
+
+
+def seconds(span: dict) -> float:
+    return span["end_timestamp"] - span["start_timestamp"]
+
+
 def intents(rows: list[dict]) -> str:
     only = sum(r["trace_refund"] == "intent only" for r in rows)
     return f" ({only} intent only)" if only else ""
@@ -941,7 +988,7 @@ def main() -> int:
     )
     parts += section_held_out(held_out) if held_out else []
     parts += section_probes(probes, rows) + section_cron() + section_parts(rows) + section_price(rows, clean)
-    parts += section_seen(rows) + section_details(rows)
+    parts += section_performance(rows[0]["batch"]) + section_seen(rows) + section_details(rows)
     (config.EVIDENCE / "RESULTS.md").write_text("\n\n".join(parts) + "\n")
     return 0
 
