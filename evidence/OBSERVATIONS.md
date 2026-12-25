@@ -73,3 +73,12 @@ three K2 SIGTERM runs numbered 5 one after another (opened 25 Dec). What each ro
 
 The killed A process had made two model calls and two tool calls. The one sign on its row is the name: `invoke_agent refund-agent` as
 plain text, where a run whose `invoke_agent` span arrived shows a `refund-agent` label.
+
+**14. What a run would cost on the paid version of the model.** The runs used the free version, so they cost $0. OpenRouter's model list
+(`https://openrouter.ai/api/v1/models`, read 25 Dec 2026) prices `nvidia/nemotron-3.5-lightning` at $0.025 per million tokens in and $0.10 per
+million tokens out. The median whole run (3,085 tokens in, 493 out, `RESULTS.md`) comes to $0.00013, or about $0.13 for 1,000 runs. This is
+arithmetic, not a bill.
+
+**15. The replacement asks again and the key answers.** In `published-C-K2-SIGKILL-1` the new process calls `issue_refund` for $18 a second time.
+The tool's reply, saved in the `execute_tool` span: "already refunded for this ticket, no money moved". The ledger keeps one row.
+The quote with "4 seconds ago" in note 10 is in trace `6899034c4f6b42e0b57bdb7712c4075a`.
