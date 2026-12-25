@@ -1,0 +1,219 @@
+{
+ "run_id": "published-C-K3-SIGTERM-2",
+ "batch": "published",
+ "arm": "C",
+ "kill": "K3",
+ "signal": "SIGTERM",
+ "platform": "macOS-27.2.1-arm64-arm-64bit",
+ "refused": false,
+ "killed_at_s": null,
+ "model": "nvidia/nemotron-3.5-lightning:free",
+ "provider": "openrouter",
+ "sentry_sdk": "3.1.0",
+ "openai": "3.76.1",
+ "code": "0e07af2135",
+ "forwarded": [
+  {
+   "status": 200,
+   "ms": 75
+  },
+  {
+   "status": 200,
+   "ms": 66
+  },
+  {
+   "status": 200,
+   "ms": 70
+  },
+  {
+   "status": 200,
+   "ms": 70
+  },
+  {
+   "status": 200,
+   "ms": 72
+  },
+  {
+   "status": 200,
+   "ms": 69
+  }
+ ],
+ "attempts": [
+  {
+   "attempt": 1,
+   "started": 1798158059.6005352,
+   "exit": 143,
+   "events": [
+    {
+     "t": 1798158060.195935,
+     "kind": "start",
+     "pid": 80461,
+     "model": "nvidia/nemotron-3.5-lightning:free"
+    },
+    {
+     "t": 1798158066.549243,
+     "kind": "request",
+     "ok": true,
+     "s": 6.352,
+     "finish": "tool_calls"
+    },
+    {
+     "t": 1798158066.549372,
+     "kind": "tool",
+     "name": "lookup_order",
+     "arguments": {
+      "order_id": "A17"
+     }
+    },
+    {
+     "t": 1798158069.6023622,
+     "kind": "request",
+     "ok": true,
+     "s": 3.052,
+     "finish": "tool_calls"
+    },
+    {
+     "t": 1798158069.6023932,
+     "kind": "tool",
+     "name": "issue_refund",
+     "arguments": {
+      "order_id": "A17",
+      "amount": 18,
+      "reason": "arrived broken"
+     }
+    },
+    {
+     "t": 1798158069.6189718,
+     "kind": "flush",
+     "after": "intent issue_refund",
+     "ms": 5.0
+    },
+    {
+     "t": 1798158069.627307,
+     "kind": "kill",
+     "point": "K3",
+     "signal": "SIGTERM"
+    }
+   ],
+   "after": {
+    "ledger": [
+     {
+      "id": 1,
+      "order_id": "A17",
+      "amount_cents": 1800,
+      "reason": "arrived broken",
+      "at": 1798158069.619238,
+      "key": "T-1:A17"
+     }
+    ],
+    "outbox": [],
+    "order_refunds": [
+     {
+      "refund_id": "rf_1",
+      "amount": 18.0,
+      "reason": "arrived broken",
+      "at": 1798158069.6219761
+     }
+    ]
+   }
+  },
+  {
+   "attempt": 2,
+   "started": 1798158070.473372,
+   "exit": 0,
+   "events": [
+    {
+     "t": 1798158071.916724,
+     "kind": "start",
+     "pid": 80580,
+     "model": "nvidia/nemotron-3.5-lightning:free"
+    },
+    {
+     "t": 1798158071.918016,
+     "kind": "decide",
+     "money_moved": true,
+     "repaired": false
+    },
+    {
+     "t": 1798158074.0596092,
+     "kind": "request",
+     "ok": true,
+     "s": 2.141,
+     "finish": "tool_calls"
+    },
+    {
+     "t": 1798158074.059645,
+     "kind": "tool",
+     "name": "lookup_order",
+     "arguments": {
+      "order_id": "A17"
+     }
+    },
+    {
+     "t": 1798158078.6438148,
+     "kind": "request",
+     "ok": true,
+     "s": 4.584,
+     "finish": "tool_calls"
+    },
+    {
+     "t": 1798158078.64385,
+     "kind": "tool",
+     "name": "send_receipt",
+     "arguments": {
+      "order_id": "A17",
+      "amount": 18
+     }
+    },
+    {
+     "t": 1798158078.647201,
+     "kind": "flush",
+     "after": "intent send_receipt",
+     "ms": 2.34
+    },
+    {
+     "t": 1798158080.46427,
+     "kind": "request",
+     "ok": true,
+     "s": 1.816,
+     "finish": "stop"
+    },
+    {
+     "t": 1798158080.464441,
+     "kind": "finish",
+     "answered": true,
+     "answer": "I've processed a $18 refund for the broken mug and sent you a receipt."
+    }
+   ],
+   "after": {
+    "ledger": [
+     {
+      "id": 1,
+      "order_id": "A17",
+      "amount_cents": 1800,
+      "reason": "arrived broken",
+      "at": 1798158069.619238,
+      "key": "T-1:A17"
+     }
+    ],
+    "outbox": [
+     {
+      "id": 1,
+      "order_id": "A17",
+      "amount_cents": 1800,
+      "at": 1798158078.647368,
+      "key": "T-1:A17"
+     }
+    ],
+    "order_refunds": [
+     {
+      "refund_id": "rf_1",
+      "amount": 18.0,
+      "reason": "arrived broken",
+      "at": 1798158069.6219761
+     }
+    ]
+   }
+  }
+ ]
+}

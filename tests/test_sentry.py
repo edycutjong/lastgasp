@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 from conftest import API_KEY
 
-from lastgasp import check, compare, config, cron, report, run, sentry_api, shown
+from lastgasp import check, compare, config, cron, report, run, sentry_api, shown, views
 from lastgasp.recorder import Recorder, scan
 
 
@@ -216,3 +216,41 @@ def test_from_forwarded_runs_to_the_table_and_the_check(scripted, monkeypatch):
     assert "| `published` A | 1 |" in text and "| `published` C | 1 |" in text
     # arm A's killed run sent nothing at all, so only arm C's is a trace without its root
     assert "Dead runs whose root span never left: 1 of them sent at least one span" in text
+
+
+class StandInConversations:
+    """The list and one conversation's page, holding what the Conversations page would be given: AI spans only."""
+
+    organisation, project = "1", "2"
+
+    def __init__(self, ids: list[str]):
+        self.ids = ids
+
+    def get(self, path, params):
+        if path.endswith("/ai-conversations/"):
+            second = any(name == "cursor" for name, _ in params)
+            entry = {
+                "conversationId": self.ids[second],
+                "llmCalls": 2,
+                "toolCalls": 1,
+                "errors": 0,
+                "flow": [],
+            }
+            return [entry], None if second or len(self.ids) == 1 else "next"
+        return {"spans": [{"span.op": "gen_ai.chat"}]}, None
+
+
+def test_conversation_rows_say_how_the_dead_run_is_listed(scripted, options):
+    with Recorder() as recorder:
+        run.one_run(recorder, "test-C-K2-1", options(arm="C", kill="K2"))
+    found = compare.load(run.evidence_folder("test", "test-C-K2-1"))
+    dead = compare.of_attempt(found["arrived"], 1)
+    api = StandInConversations([views.conversation_of(dead), "another"])
+    listed = views.listed(api)
+    assert len(listed) == 2  # both pages
+    row = views.view_of(found, listed, api)
+    assert row["dead_run_sent_ai_span"] and row["listed"] and row["shares_restarts_conversation"]
+    assert (row["errors"], row["agent_named"]) == (0, False)
+    assert (row["intents_sent"], row["intents_on_page"]) == (1, 0)
+    plumbing = [{"attributes": {"sentry.op": "subprocess", "gen_ai.conversation.id": "x"}}]
+    assert views.conversation_of(plumbing) is None

@@ -1,0 +1,94 @@
+{
+ "run_id": "cron-dead-1",
+ "batch": "cron",
+ "arm": "A",
+ "kill": "K2",
+ "signal": "SIGKILL",
+ "platform": "macOS-27.2.1-arm64-arm-64bit",
+ "refused": false,
+ "killed_at_s": null,
+ "model": "nvidia/nemotron-3.5-lightning:free",
+ "provider": "openrouter",
+ "sentry_sdk": "3.1.0",
+ "openai": "3.76.1",
+ "code": "0e07af2135+changes",
+ "forwarded": [
+  {
+   "status": 200,
+   "ms": 76
+  }
+ ],
+ "attempts": [
+  {
+   "attempt": 1,
+   "started": 1798157462.078806,
+   "exit": -9,
+   "events": [
+    {
+     "t": 1798157462.624921,
+     "kind": "flush",
+     "after": "check-in",
+     "ms": 2.84
+    },
+    {
+     "t": 1798157462.62496,
+     "kind": "start",
+     "pid": 69405,
+     "model": "nvidia/nemotron-3.5-lightning:free"
+    },
+    {
+     "t": 1798157464.3821912,
+     "kind": "request",
+     "ok": true,
+     "s": 1.757,
+     "finish": "tool_calls"
+    },
+    {
+     "t": 1798157464.382229,
+     "kind": "tool",
+     "name": "lookup_order",
+     "arguments": {
+      "order_id": "A17"
+     }
+    },
+    {
+     "t": 1798157467.163284,
+     "kind": "request",
+     "ok": true,
+     "s": 2.781,
+     "finish": "tool_calls"
+    },
+    {
+     "t": 1798157467.163316,
+     "kind": "tool",
+     "name": "issue_refund",
+     "arguments": {
+      "order_id": "A17",
+      "amount": 18,
+      "reason": "item arrived broken"
+     }
+    },
+    {
+     "t": 1798157467.164754,
+     "kind": "kill",
+     "point": "K2",
+     "signal": "SIGKILL"
+    }
+   ],
+   "after": {
+    "ledger": [
+     {
+      "id": 1,
+      "order_id": "A17",
+      "amount_cents": 1800,
+      "reason": "item arrived broken",
+      "at": 1798157467.163448,
+      "key": null
+     }
+    ],
+    "outbox": [],
+    "order_refunds": []
+   }
+  }
+ ]
+}

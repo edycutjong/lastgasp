@@ -1,0 +1,220 @@
+{
+ "run_id": "published-A-K5-SIGTERM-2",
+ "batch": "published",
+ "arm": "A",
+ "kill": "K5",
+ "signal": "SIGTERM",
+ "platform": "macOS-27.2.1-arm64-arm-64bit",
+ "refused": false,
+ "killed_at_s": null,
+ "model": "nvidia/nemotron-3.5-lightning:free",
+ "provider": "openrouter",
+ "sentry_sdk": "3.1.0",
+ "openai": "3.76.1",
+ "code": "0e07af2135",
+ "forwarded": [
+  {
+   "status": 200,
+   "ms": 73
+  },
+  {
+   "status": 200,
+   "ms": 64
+  },
+  {
+   "status": 200,
+   "ms": 71
+  }
+ ],
+ "attempts": [
+  {
+   "attempt": 1,
+   "started": 1798157527.131449,
+   "exit": -15,
+   "events": [
+    {
+     "t": 1798157527.780561,
+     "kind": "start",
+     "pid": 70865,
+     "model": "nvidia/nemotron-3.5-lightning:free"
+    },
+    {
+     "t": 1798157529.774037,
+     "kind": "request",
+     "ok": true,
+     "s": 1.993,
+     "finish": "tool_calls"
+    },
+    {
+     "t": 1798157529.774084,
+     "kind": "tool",
+     "name": "lookup_order",
+     "arguments": {
+      "order_id": "A17"
+     }
+    },
+    {
+     "t": 1798157534.3295019,
+     "kind": "request",
+     "ok": true,
+     "s": 4.555,
+     "finish": "tool_calls"
+    },
+    {
+     "t": 1798157534.329531,
+     "kind": "tool",
+     "name": "issue_refund",
+     "arguments": {
+      "order_id": "A17",
+      "amount": 18,
+      "reason": "arrived broken"
+     }
+    },
+    {
+     "t": 1798157535.404185,
+     "kind": "request",
+     "ok": true,
+     "s": 1.072,
+     "finish": "tool_calls"
+    },
+    {
+     "t": 1798157535.404234,
+     "kind": "tool",
+     "name": "send_receipt",
+     "arguments": {
+      "order_id": "A17",
+      "amount": 18
+     }
+    },
+    {
+     "t": 1798157535.405238,
+     "kind": "kill",
+     "point": "K5",
+     "signal": "SIGTERM"
+    }
+   ],
+   "after": {
+    "ledger": [
+     {
+      "id": 1,
+      "order_id": "A17",
+      "amount_cents": 1800,
+      "reason": "arrived broken",
+      "at": 1798157534.329676,
+      "key": null
+     }
+    ],
+    "outbox": [
+     {
+      "id": 1,
+      "order_id": "A17",
+      "amount_cents": 1800,
+      "at": 1798157535.404386,
+      "key": null
+     }
+    ],
+    "order_refunds": [
+     {
+      "refund_id": "rf_1",
+      "amount": 18.0,
+      "reason": "arrived broken",
+      "at": 1798157534.331014
+     }
+    ]
+   }
+  },
+  {
+   "attempt": 2,
+   "started": 1798157535.930711,
+   "exit": 0,
+   "events": [
+    {
+     "t": 1798157536.415499,
+     "kind": "start",
+     "pid": 70983,
+     "model": "nvidia/nemotron-3.5-lightning:free"
+    },
+    {
+     "t": 1798157538.540997,
+     "kind": "request",
+     "ok": true,
+     "s": 2.124,
+     "finish": "tool_calls"
+    },
+    {
+     "t": 1798157538.54103,
+     "kind": "tool",
+     "name": "lookup_order",
+     "arguments": {
+      "order_id": "A17"
+     }
+    },
+    {
+     "t": 1798157542.2487512,
+     "kind": "request",
+     "ok": true,
+     "s": 3.707,
+     "finish": "tool_calls"
+    },
+    {
+     "t": 1798157542.24878,
+     "kind": "tool",
+     "name": "send_receipt",
+     "arguments": {
+      "order_id": "A17",
+      "amount": 18
+     }
+    },
+    {
+     "t": 1798157543.703546,
+     "kind": "request",
+     "ok": true,
+     "s": 1.454,
+     "finish": "stop"
+    },
+    {
+     "t": 1798157543.703709,
+     "kind": "finish",
+     "answered": true,
+     "answer": "I've processed an $18 refund for the broken mug and sent you a receipt."
+    }
+   ],
+   "after": {
+    "ledger": [
+     {
+      "id": 1,
+      "order_id": "A17",
+      "amount_cents": 1800,
+      "reason": "arrived broken",
+      "at": 1798157534.329676,
+      "key": null
+     }
+    ],
+    "outbox": [
+     {
+      "id": 1,
+      "order_id": "A17",
+      "amount_cents": 1800,
+      "at": 1798157535.404386,
+      "key": null
+     },
+     {
+      "id": 2,
+      "order_id": "A17",
+      "amount_cents": 1800,
+      "at": 1798157542.248917,
+      "key": null
+     }
+    ],
+    "order_refunds": [
+     {
+      "refund_id": "rf_1",
+      "amount": 18.0,
+      "reason": "arrived broken",
+      "at": 1798157534.331014
+     }
+    ]
+   }
+  }
+ ]
+}

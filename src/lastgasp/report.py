@@ -76,15 +76,36 @@ def twice(row: dict) -> bool:
 
 def headline(rows: list[dict]) -> tuple[str, Counter]:
     """The rule was written down before the runs: it reads the most frequent list of steps, arm A, K2, SIGKILL."""
-    lists = Counter(r["steps_arrived"] for r in landed(rows, arm="A", kill="K2", signal="SIGKILL"))
+    cell = landed(rows, arm="A", kill="K2", signal="SIGKILL")
+    lists = Counter(r["steps_arrived"] for r in cell)
     top = lists.most_common(2)
     if not top or (len(top) == 2 and top[0][1] == top[1][1]):
         return HEADLINES["other"], lists
     if top[0][0] == "none":
-        return HEADLINES["none"], lists
+        # "none" is a list of agent steps. The sentence written for it speaks of spans, so it is used only when
+        # those runs really sent no span at all; otherwise the catch-all sentence stands.
+        quiet = all(not r["spans_arrived"] for r in cell if r["steps_arrived"] == "none")
+        return HEADLINES["none" if quiet else "other"], lists
     if top[0][0].endswith("chat") and top[0][0].count("chat") == 2:
         return HEADLINES["one step"], lists
     return HEADLINES["other"], lists
+
+
+def headline_note(rows: list[dict]) -> list[str]:
+    """Says so when the sentence written before the runs for the most frequent list would not have been true."""
+    cell = landed(rows, arm="A", kill="K2", signal="SIGKILL")
+    silent = [r for r in cell if r["steps_arrived"] == "none"]
+    loud = [r for r in silent if r["spans_arrived"]]
+    if not loud or 2 * len(silent) <= len(cell):
+        return []
+    spans = ", ".join(str(r["spans_arrived"]) for r in loud)
+    note = (
+        f'The rule written before the runs would have picked "{HEADLINES["none"]}" for the most frequent list, '
+        f"`none`. That is not true: {len(loud)} of those {len(silent)} runs did send spans ({spans}), from the "
+        "`openai` client's platform check and HTTP request, and no agent step. So the rule's catch-all sentence is "
+        "used instead."
+    )
+    return [note]
 
 
 def by_point(rows: list[dict], points: tuple, test, total: str = "**All**") -> str:
@@ -149,6 +170,7 @@ def section_top(rows: list[dict]) -> list[str]:
     return [
         f"**My agent refunded a customer, and then its process was killed. {sentence}**",
         f"That is arm A, killed by SIGKILL right after the money moved (K2). Agent steps that arrived: {seen}.",
+        *headline_note(rows),
         (
             f"{where} The shop, the customer and the money are invented, and the money moves in a SQLite ledger. The model, "
             "its tool calls, the SDK, the spans and the kills are real. The test harness kills the process on purpose. Every "
@@ -656,13 +678,19 @@ def section_counts() -> list[str]:
     if not rows or "agent_runs_counted" not in rows[0]:
         return []
     columns = ["processes", "agent_runs_counted", "ledger_refunds", "refund_calls_counted", "error_spans"]
-    lines = []
+    lines, dead = [], {}
     for batch in {r["batch"]: None for r in rows}:
         for arm in ARMS:
-            cell = [r for r in rows if r["batch"] == batch and r["arm"] == arm]
-            if cell:
+            for signal in ("SIGKILL", "SIGTERM"):
+                cell = [r for r in rows if (r["batch"], r["arm"], r["signal"]) == (batch, arm, signal)]
+                if not cell:
+                    continue
                 totals = [sum(int(r[c]) for r in cell) for c in columns]
-                lines.append([f"`{batch}` {arm}", len(cell), *totals])
+                counted = sum(r["dead_root_shown"] == "True" for r in cell)
+                lines.append([f"`{batch}` {arm} {signal}", len(cell), counted, *totals])
+                before = dead.get((arm, signal), (0, 0))
+                dead[arm, signal] = (before[0] + counted, before[1] + len(cell))
+    by_signal = "; ".join(f"{arm} {signal} {n} of {of}" for (arm, signal), (n, of) in dead.items())
     return [
         "## What Sentry's Agents pages can count",
         (
@@ -673,15 +701,71 @@ def section_counts() -> list[str]:
             "ledger afterwards. In arm C the refund call that is counted can be the restart's replay of a "
             "refund already made."
         ),
+        (
+            "A killed run is an Agent Run for Sentry only if its `invoke_agent` span got out, and that span ends "
+            f"last. Killed runs for which it did: {by_signal}. Only a process that can still run code when the "
+            "signal arrives gets it out, which in this grid means arm C's SIGTERM handler."
+        ),
         table(
             [
                 "Batch and arm",
                 "Landed kills",
+                "Killed runs whose `invoke_agent` span is in Sentry",
                 "Processes run",
                 "Agent runs it can count",
                 "Refunds in the ledger",
                 "`issue_refund` calls it can count",
                 "Spans marked as errors",
+            ],
+            lines,
+        ),
+    ]
+
+
+def section_conversations() -> list[str]:
+    """How Sentry's Conversations list shows the killed runs, from conversations.csv (`python -m lastgasp.views`)."""
+    rows = saved_csv("conversations.csv")
+    if not rows:
+        return []
+    lines = []
+    for batch in {r["batch"]: None for r in rows}:
+        for arm in ARMS:
+            cell = [r for r in rows if (r["batch"], r["arm"]) == (batch, arm)]
+            if not cell:
+                continue
+            found = [r for r in cell if r["listed"] == "True"]
+            lines.append(
+                [
+                    f"`{batch}` {arm}",
+                    len(cell),
+                    sum(r["dead_run_sent_ai_span"] == "True" for r in cell),
+                    len(found),
+                    sum(r["shares_restarts_conversation"] == "False" for r in found),
+                    sum(int(r["errors"]) > 0 for r in found),
+                    sum(r["agent_named"] == "False" for r in found),
+                    sum(int(r["intents_sent"]) > 0 for r in cell),
+                    sum(int(r["intents_on_page"] or 0) > 0 for r in cell),
+                ]
+            )
+    return [
+        "## What the Conversations page lists",
+        (
+            "Read from the endpoint behind Explore > Agents > Conversations (not part of Sentry's documented API), "
+            "one row of `conversations.csv` for each landed kill. A and B start a new conversation id in each "
+            "process; C keeps it, so there the dead run and its restart are one conversation and the errors and "
+            "agent name are those of the two together."
+        ),
+        table(
+            [
+                "Batch and arm",
+                "Landed kills",
+                "Dead run sent an AI span",
+                "Listed",
+                "of these, dead run on its own",
+                "of these, with any error",
+                "of these, with no agent name",
+                "Dead run sent an intent span",
+                "Intent span on the conversation's page",
             ],
             lines,
         ),
@@ -743,6 +827,7 @@ def section_cron() -> list[str]:
                 for r in rows
             ],
         ),
+        *silent_restarts(rows),
     ]
 
 
@@ -754,6 +839,21 @@ def what_happened(row: dict) -> str:
     }
     said = cases[row["case"]] if row["killed_utc"] or row["case"] == "ok" else "meant to be killed, was not"
     return said + ("" if row["outcome"] == "ok" else f" ({row['outcome']})")
+
+
+def silent_restarts(rows: list[dict]) -> list[str]:
+    """Restarted probe runs whose dead attempt timed out and yet raised nothing, with what their ledger holds."""
+    said = []
+    for row in rows:
+        hidden = row["case"] == "restart" and row["check_ins_in_sentry"].split()[:1] == ["timeout"]
+        if hidden and new_event(row) == "no new event":
+            folder = next(f for f in compare.runs("cron") if f.name == row["run_id"])
+            paid = len(compare.load(folder)["truth"]["attempts"][-1]["after"]["ledger"])
+            said.append(
+                f"In `{row['run_id']}` Sentry marked the dead attempt's check-in `timeout` and opened no issue: the "
+                f"restart's `ok` came first. That ledger holds {paid} refund{'s' if paid != 1 else ''} for the one ticket."
+            )
+    return said
 
 
 def new_event(row: dict) -> str:
@@ -822,7 +922,13 @@ def main() -> int:
     write_csv("probes.csv", probes)
     write_csv("heldout.csv", [r for found in held_out.values() for r in found] + load_rows(heldout.CLEAN))
     parts = ["# Results", "Built by `uv run python -m lastgasp.report` from the saved runs. Do not edit."]
-    parts += section_top(rows) + section_shown() + section_counts() + section_pilot(grids)
+    parts += (
+        section_top(rows)
+        + section_shown()
+        + section_counts()
+        + section_conversations()
+        + section_pilot(grids)
+    )
     parts += section_held_out(held_out) if held_out else []
     parts += section_probes(probes, rows) + section_cron() + section_parts(rows) + section_price(rows, clean)
     parts += section_seen(rows) + section_details(rows)
