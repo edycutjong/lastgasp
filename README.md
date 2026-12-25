@@ -89,7 +89,7 @@ Around it:
 - after a restart, a `decide` span that asks the ledger whether the money moved. The new run keeps the
   conversation id, and its `invoke_agent` span (the run as a whole) links to the dead run.
 
-The code is in [`agent.py`](src/lastgasp/agent.py) and [`tracing.py`](src/lastgasp/tracing.py). Measured price:
+To copy it into your own agent, take [`examples/announce.py`](examples/announce.py). The code used here is in [`agent.py`](src/lastgasp/agent.py) and [`tracing.py`](src/lastgasp/tracing.py). Measured price:
 median 2.1 ms for each intent flush (n=99) with the recorder on the same machine, median 28.5 ms for a flush sent
 straight to Sentry (n=40), about 2 s when the server is silent, and 10 agent spans instead of 8 in a run nobody kills.
 
@@ -144,7 +144,7 @@ OpenRouter gives 50 free requests a day to an account that has bought less than 
 that ([limits](https://openrouter.ai/docs/api-reference/limits)). The 50 are enough for the two runs, not for the
 grid. A saved grid run is not repeated, so you can stop and start again.
 
-To rebuild every published number from the saved runs, and to run the tests, you need no key:
+To rebuild the result tables from the saved files, and to run the tests, you need no key:
 
 ```bash
 uv run python -m lastgasp.report
