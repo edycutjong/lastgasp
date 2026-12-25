@@ -1,6 +1,6 @@
 # lastgasp
 
-**My agent refunded a customer, its process was killed, and the trace that got out never shows the refund.**
+**My agent refunded a customer, its process was killed, and the Sentry trace never shows the refund.**
 
 ![A black sheet of paper torn off halfway over a ledger page. It reads "The trace stopped." The ledger page reads "$18.00. The money didn't."](docs/cover.png)
 
@@ -12,9 +12,9 @@ A **trace** is the record of one agent run. Each step in it, such as a model cal
 The Sentry SDK sends a span only after that step ends, in batches about every 5 seconds. A killed process takes
 whatever it had not sent with it.
 
-"Got out" means received by a small recorder on the same machine: **the runs below were not sent to Sentry.** The
-picture is drawn from one of them,
-[`pilot-A-K2-SIGKILL-1`](evidence/runs/pilot/pilot-A-K2-SIGKILL-1).
+The runs below were sent to a real Sentry project and read back through its API: **3,623 spans left the processes,
+and Sentry returns all 3,623.** The loss happens before Sentry, in the process that dies. The picture is drawn from
+one of those runs, [`published-A-K2-SIGKILL-1`](evidence/runs/published/published-A-K2-SIGKILL-1).
 
 ## The grid
 
@@ -23,21 +23,21 @@ process gets the same ticket. The table counts the 32 runs per setup (`--arm` in
 
 | Money had moved, then the kill | A: default delivery | B: also send after every step | C: the fix |
 |---|---|---|---|
-| **No refund step or note in the trace** | **29 of 32** | **10 of 32** | **0 of 32** |
-| ... and not even the model asking for one | 29 of 32 | 0 of 32 | 0 of 32 |
-| A refund span got out | 3 of 32 | 22 of 32 | 22 of 32 |
+| **No refund step or note in the trace** | **28 of 32** | **10 of 32** | **0 of 32** |
+| ... and not even the model asking for one | 28 of 32 | 0 of 32 | 0 of 32 |
+| A refund span got out | 4 of 32 | 22 of 32 | 22 of 32 |
 | Only the fix's "about to refund" note got out | 0 of 32 | 0 of 32 | 10 of 32 |
-| Customer refunded twice after the restart | 17 of 32 | 19 of 32 | 0 of 32 \* |
+| Customer refunded twice after the restart | 17 of 32 | 18 of 32 | 0 of 32 \* |
 
 \* The fix's payment key does that, not its tracing. Sending more often does not stop a second payment. In C the
-restarted model still asked for the refund again in 13 of 32 runs.
+restarted model still asked for the refund again in 14 of 32 runs.
 
 - **Flushing (sending at once) after every step gets the model's request out, but not the step the process dies in.** Killed inside the
   refund step itself, B's trace had no refund step in 10 of 10 runs. In all 10 the model had asked for one, which
   does not say that it ran. A showed neither in 10 of 10. C had a refund step (5 runs) or its note (5 runs).
 - **Without a signal handler, SIGTERM was hardly kinder than SIGKILL.** SIGTERM is the polite "please stop" that
   `docker stop` sends before it forces the matter with SIGKILL. In setup A the trace had no refund step or note in
-  14 of 16 SIGTERM runs, against 15 of 16 SIGKILL runs. These were plain macOS processes; inside a container the result can differ.
+  15 of 16 SIGTERM runs, against 13 of 16 SIGKILL runs. These were plain macOS processes; inside a container the result can differ.
 - **A second model** (`openai/gpt-oss-20b`), with the agent process killed at random moments after the fix was
   frozen (small numbers): when money had moved, the trace had a refund step or note in 0 of 2 runs without the fix
   and 3 of 3 with it (in one of the 3, only the note). These runs are shorter than one 5-second batch,
@@ -45,6 +45,24 @@ restarted model still asked for the refund again in 13 of 32 runs.
 
 Every count, kill point by kill point: [`evidence/RESULTS.md`](evidence/RESULTS.md). What stood out in the
 traces, with run ids: [`evidence/OBSERVATIONS.md`](evidence/OBSERVATIONS.md).
+
+## What Sentry's own pages make of a killed run
+
+Read from Sentry's API for the same runs, with the dashboard's filters taken from
+[Sentry's source](https://github.com/getsentry/sentry/blob/de17df9872c9d8aeb1d2996a2413b22355032bb9/static/app/views/insights/pages/agents/utils/query.tsx).
+
+- **It is not an Agent Run.** The dashboard counts runs by the `invoke_agent` span, which ends last. In A and B not
+  one of the 76 killed runs has it in Sentry, after either signal. In C the SIGTERM handler gets it out: 19 of 19,
+  marked as errors. After SIGKILL, 0 of 19.
+- **The refunds do not add up.** For A's 38 killed runs and their restarts the ledger holds 55 refunds. Sentry has 27
+  `issue_refund` calls to count.
+- **Conversations shows nothing wrong.** 61 killed runs of A and B sent at least one AI span. Each is listed as a
+  conversation of its own, with 0 errors.
+- **The fix's note is in the trace only.** `intent issue_refund` is not an AI span: it was on none of the
+  conversation pages of the 32 C runs that sent one. Open the trace to see it.
+- **A Cron check-in reports a run that stays dead, not one that is restarted.** Killed and never restarted: an issue,
+  seen 107 s after the kill. Killed and restarted at once: the check-in was marked `timeout`, no issue was opened,
+  and the customer had been refunded twice. One run of each ([`cron.csv`](evidence/cron.csv)).
 
 ## The fix
 
@@ -65,8 +83,8 @@ Around it:
   conversation id, and its `invoke_agent` span (the run as a whole) links to the dead run.
 
 The code is in [`agent.py`](src/lastgasp/agent.py) and [`tracing.py`](src/lastgasp/tracing.py). Measured price:
-median 3.0 ms for each intent flush (n=97) with the recorder on the same machine, about 2 s when the server is
-silent, and 10 agent spans instead of 8 in a run nobody kills.
+median 2.1 ms for each intent flush (n=99) with the recorder on the same machine, median 28.5 ms for a flush sent
+straight to Sentry (n=40), about 2 s when the server is silent, and 10 agent spans instead of 8 in a run nobody kills.
 
 ## Quick start
 
@@ -142,7 +160,9 @@ The recorder is outside the process that dies, so what it holds is what left tha
 each span to disk the moment it ends. Ended spans, arrived spans and the ledger give three views of one run.
 
 `run` and `grid` take `--forward`, which also passes everything on to the Sentry project in `SENTRY_DSN` (its
-address). It has not been tried against a real Sentry project yet.
+address); the published grid ran that way. With a read token in `SENTRY_AUTH_TOKEN` (`org:read`, `project:read`,
+`event:read`), `lastgasp.shown` compares what left with what Sentry returns, `lastgasp.views` reads the
+Conversations list, and `lastgasp.cron` runs the dead-run alert probe.
 
 ## What is real and what is invented
 
@@ -159,7 +179,7 @@ removed from spans, and stack variables and source lines are off. So that one mo
 - **The timing matters.** The refund here is one local database write, done within milliseconds of the model
   asking for it. With a payment call of several seconds, even the default delivery could have sent that decision
   before the kill.
-- One ticket, one agent, one Mac. Setup C ran after A and B, not mixed with them.
+- One ticket, one agent, one Mac.
 - The recorder is local, so an upload takes milliseconds. Over a real network a process can die in the middle of one.
 - "About to refund" is not a payment. Killed between that note and the ledger write, the trace announces a refund
   and no money moved (3 of 3 probe runs). Only the ledger knows.
