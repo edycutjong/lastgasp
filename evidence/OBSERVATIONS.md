@@ -77,7 +77,8 @@ plain text, where a run whose `invoke_agent` span arrived shows a `refund-agent`
 **14. What a run would cost on the paid version of the model.** The runs used the free version, so they cost $0. OpenRouter's model list
 (`https://openrouter.ai/api/v1/models`, read 25 Dec 2026) prices `nvidia/nemotron-3.5-lightning` at $0.025 per million tokens in and $0.10 per
 million tokens out. The median whole run (3,085 tokens in, 493 out, `RESULTS.md`) comes to $0.00013, or about $0.13 for 1,000 runs. This is
-arithmetic, not a bill.
+arithmetic, not a bill. These whole runs are restarts: in 47 of the 114 the model did not ask for a refund (`restart_refund_calls` in
+`runs.csv`), so a ticket handled from scratch uses more (median 3,330 tokens in for the other 67).
 
 **15. The replacement asks again and the key answers.** In `published-C-K2-SIGKILL-1` the new process calls `issue_refund` for $18 a second time.
 The tool's reply, saved in the `execute_tool` span: "already refunded for this ticket, no money moved". The ledger keeps one row.
